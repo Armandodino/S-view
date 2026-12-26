@@ -1,0 +1,104 @@
+name: S-view Windows
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Balise à publier depuis main (ex. v0.2.0). Laisser vide pour tester uniquement."
+        required: false
+        type: string
+
+env:
+  RELEASE_TAG: ${{ inputs.release || github.ref_name }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Compiler et tester sur Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Préparer Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $iscc)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Installation de Inno Setup impossible' }
+          }
+      - name: Compiler et vérifier le programme et son installateur
+        shell: pwsh
+        run: |
+          .\Compiler.ps1
+          .\Verifier-Installation.ps1
+      - name: Vérifier le numéro et préparer les fichiers de publication
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''))
+        shell: pwsh
+        run: |
+          $v = [System.Reflection.AssemblyName]::GetAssemblyName((Resolve-Path '.\native\S-view.exe').Path).Version.ToString(3)
+          if ($env:RELEASE_TAG -cne "v$v") { throw "La balise ne correspond pas à la version $v" }
+          if (-not (Test-Path -LiteralPath "docs/versions/$v.md")) { throw "Les notes de version manquent" }
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath '.\native\S-view-Setup-x64.exe').Hash.ToLowerInvariant()
+          "$hash  S-view-Setup-x64.exe" | Set-Content -Encoding ascii -LiteralPath '.\native\SHA256SUMS.txt'
+          git archive --format=zip --prefix=S-view/ --output=native/S-view-Windows-Sources.zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Création du ZIP impossible' }
+      - name: Transmettre les fichiers au travail de publication
+        if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''))
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: s-view-windows
+          path: |
+            native/S-view-Setup-x64.exe
+            native/S-view-Windows-Sources.zip
+            native/SHA256SUMS.txt
+            docs/versions/*.md
+          if-no-files-found: error
+          retention-days: 3
+
+  publication:
+    name: Publier la version stable sur GitHub Releases
+    if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != '')) && github.repository == 'Armandodino/S-view'
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Recevoir les fichiers vérifiés
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: s-view-windows
+      - name: Publier après vérification du fichier envoyé
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:RELEASE_TAG
+          if ($tag -cnotmatch '^v(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$') { throw 'Balise incorrecte' }
+          $version = $tag.Substring(1)
+          $expected = (Get-FileHash -LiteralPath native/S-view-Setup-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $target = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { @('--target', $env:GITHUB_SHA) } else { @('--verify-tag') }
+          gh release create $tag native/S-view-Setup-x64.exe native/S-view-Windows-Sources.zip native/SHA256SUMS.txt --draft --repo $repo @target --title "S-view $version pour Windows x64" --notes-file "docs/versions/$version.md"
+          if ($LASTEXITCODE -ne 0) { throw 'Création du brouillon impossible' }
+          $releases = gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json
+          $releaseId = ($releases | Where-Object { $_.draft -and $_.tag_name -ceq $tag }).id
+          if ($LASTEXITCODE -ne 0 -or !$releaseId) { throw 'Brouillon introuvable' }
+          $assets = gh api "repos/$repo/releases/$releaseId/assets" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Vérification du téléchargement impossible' }
+          $setup = @($assets | Where-Object name -ceq 'S-view-Setup-x64.exe')
+          if ($setup.Count -ne 1 -or $setup[0].digest -cne "sha256:$expected") { throw 'Empreinte GitHub incohérente' }
+          gh release edit $tag --repo $repo --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Échec de publication' }
