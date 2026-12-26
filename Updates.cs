@@ -38,11 +38,12 @@ namespace SView {
     DateTime next;
     bool busy,closing,requested;
     long repository;
-    string note="La recherche automatique s’effectue à l’ouverture puis toutes les six heures.";
+    string note="La recherche automatique s’effectue à l’ouverture puis toutes les 30 minutes.";
     string path;
     Version version;
     ReleaseFile asset;
     static UpdateManager pending;
+    public string Available {get{return version==null?"":version.ToString();}}
     public bool Ready {get{return path!=null&&asset!=null;}}
     public event Action Changed;
     void Notify(string text){note=text;if(!closing&&Changed!=null)Changed();}
@@ -148,7 +149,7 @@ namespace SView {
     }
     async Task Check(){
       if(busy||closing)return;
-      busy=true;next=DateTime.UtcNow.AddHours(6);
+      busy=true;next=DateTime.UtcNow.AddMinutes(30);
       path=null;asset=null;repository=0;version=null;
       Notify("Recherche d’une version stable sur GitHub…");
       try{
@@ -157,7 +158,7 @@ namespace SView {
           timeout.CancelAfter(TimeSpan.FromMinutes(2));
           http.DefaultRequestHeaders.UserAgent.ParseAdd("S-view/"+Current);
           var repo=await ReadApi<RepositoryInfo>(http,"",timeout.Token);
-          if(repo==null||repo.id<=0||!String.Equals(repo.full_name,Source,StringComparison.OrdinalIgnoreCase)||
+          if(repo==null||repo.id!=1512263726||!String.Equals(repo.full_name,Source,StringComparison.OrdinalIgnoreCase)||
             (prefs.trustedRepository!=0&&repo.id!=prefs.trustedRepository))
             throw new Friendly("L’identité du dépôt a changé. Mise à jour bloquée.");
           repository=repo.id;
@@ -185,7 +186,7 @@ namespace SView {
         var auto=new CheckBox{Text="Rechercher et télécharger automatiquement",Bounds=new Rectangle(24,204,462,32),Checked=prefs.enabled,Font=UI.Font(10.5f)};
         var apply=new CheckBox{Text="Installer à la fermeture de S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
         d.Controls.Add(auto);d.Controls.Add(apply);
-        d.Describe(auto,"Recherche au démarrage puis toutes les six heures. Seules les versions stables plus récentes sont téléchargées.");
+        d.Describe(auto,"Recherche au démarrage puis toutes les 30 minutes. Seules les versions stables plus récentes sont téléchargées.");
         d.Describe(apply,"Vérifiez d’abord que le dépôt indiqué vous appartient. Ce choix autorise ses programmes à s’installer à la fermeture.");
         var locked=UI.Label(d,"Installer à la fermeture de S-view",44,240,440,32,10.5f,false);
         var warning=UI.Label(d,"",24,278,462,67,9.7f,false);

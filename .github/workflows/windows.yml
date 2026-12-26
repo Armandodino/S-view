@@ -20,6 +20,22 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    name: Vérifier la sonde locale sur Linux
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Valider les compteurs du runner sans connexion SSH
+        run: |
+          set -eu
+          sh Linux.txt > "$RUNNER_TEMP/metrics.txt"
+          grep -Eq '^LWSMETRICS [0-9]+ [0-9]+ [0-9]+ [0-9.]+$' "$RUNNER_TEMP/metrics.txt"
+          grep -Eq '^SVNET [0-9]+ [0-9]+ [0-9]+ [0-9]+$' "$RUNNER_TEMP/metrics.txt"
+          grep -Eq '^SVCOUNT [0-9]+[.][0-9]+( [0-9]+){5}$' "$RUNNER_TEMP/metrics.txt"
   windows:
     name: Compiler et tester sur Windows x64
     runs-on: windows-2022
@@ -69,7 +85,7 @@ jobs:
   publication:
     name: Publier la version stable sur GitHub Releases
     if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != '')) && github.repository == 'Armandodino/S-view'
-    needs: windows
+    needs: [windows, linux]
     runs-on: windows-2022
     timeout-minutes: 10
     permissions:

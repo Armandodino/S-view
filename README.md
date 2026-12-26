@@ -2,7 +2,7 @@
 
 **Suivre ses abonnements, ses serveurs et ses sauvegardes depuis Windows.** Le S de S-view signifie « serveurs ».
 
-S-view rassemble dans une même fenêtre les dates de renouvellement LWS, les mesures de vos serveurs Linux et la liste des sauvegardes Nextcloud. Le tableau fonctionne hors connexion. La consultation des services distants est facultative.
+S-view rassemble dans une même fenêtre les échéances de tous vos fournisseurs, les mesures de vos serveurs Linux et vos sauvegardes WebDAV. Le tableau fonctionne hors connexion. La consultation des services distants est facultative.
 
 ![Tableau de S-view avec trois fiches fictives](docs/apercu.png)
 
@@ -12,12 +12,12 @@ S-view rassemble dans une même fenêtre les dates de renouvellement LWS, les me
 
 Téléchargez **S-view-Setup-x64.exe** dans les [versions de S-view](https://github.com/Armandodino/S-view/releases/latest). Fermez S-view, lancez le programme puis ouvrez S-view depuis le menu Démarrer. Windows 10 ou 11 x64 et .NET Framework 4.8 sont nécessaires. L’installation s’effectue pour votre compte Windows.
 
-Si vous utilisez la version 0.1, installez la 0.2.0 par-dessus. Aucune désinstallation préalable n’est nécessaire. Le registre reste dans `%LOCALAPPDATA%\S-view\Registre\registre.json`. Pour conserver une copie, utilisez **Exporter**.
+Si vous utilisez la version 0.1, installez la version actuelle par-dessus. Depuis 0.2.0, utilisez **Mises à jour → Vérifier → Installer**. Aucune désinstallation préalable n’est nécessaire. Le registre reste dans `%LOCALAPPDATA%\S-view\Registre\registre.json`. Pour conserver une copie, utilisez **Exporter**.
 
 ## Commencer en trois étapes
 
-1. Cliquez sur **Ajouter** et choisissez Serveur VPS, Domaine ou Nextcloud.
-2. Nommez le service. Saisissez l’échéance de votre abonnement dans LWS Panel. Si vous ne la connaissez pas encore, laissez la case de date décochée.
+1. Cliquez sur **Ajouter** et choisissez Serveur, Domaine, Sauvegarde ou Autre service.
+2. Nommez le service. Précisez le fournisseur et l’échéance du contrat. Si vous ne la connaissez pas encore, laissez la case de date décochée.
 3. Enregistrez. Les échéances proches apparaissent en haut du tableau. Un clic sur une ligne rouvre la fiche. **F1** ouvre l’aide complète.
 
 ## À quoi sert chaque commande ?
@@ -27,14 +27,24 @@ Si vous utilisez la version 0.1, installez la 0.2.0 par-dessus. Aucune désinsta
 | Ajouter | Enregistrer le service, son offre, la date et le mode de renouvellement. Les champs SSH restent facultatifs. |
 | Importer | Ajouter les fiches d’un registre JSON S-view. Les doublons de même nom et de même type sont ignorés. |
 | Exporter | Créer une copie du registre complet, même si la liste est filtrée. Ce fichier peut contenir des noms d’utilisateurs et des adresses SSH. |
-| Rechercher | Filtrer par nom, offre ou adresse de serveur. |
+| Rechercher | Filtrer par nom, fournisseur, offre ou adresse de serveur. |
 | Tous les services | Sélectionner un type de contrat, les échéances sous 30 jours, les dates dépassées ou les fiches sans date. |
 | Exporter les rappels | Produire un calendrier ICS à importer dans votre agenda, avec alarmes à J−30, J−7 et J−1. |
 | Connexion LWS | Lire les hébergements depuis le compte LWS et conserver les fiches manuelles. |
 | Serveurs SSH | Vérifier un serveur Linux, tous les serveurs renseignés ou activer un relevé toutes les minutes. |
-| Nextcloud | Parcourir les dossiers par WebDAV et consulter les noms, volumes, dates de modification et quotas disponibles. |
+| WebDAV | Parcourir les dossiers par WebDAV et consulter les noms, volumes, dates de modification et quotas disponibles. |
 | Aide | Lire le guide intégré, y compris hors connexion. Survolez aussi les champs pour afficher une explication. |
 | Mises à jour | Vérifier la version installée, chercher une publication et choisir si elle doit être installée à la fermeture. |
+
+## Supervision visuelle
+
+![Vue en direct avec données de démonstration](docs/supervision.png)
+
+*Exemple de test avec deux fichiers attendus, dont un fichier vide.*
+
+Dans **Serveurs SSH**, sélectionnez un serveur Linux et ouvrez **Vue en direct**. Les graphiques affichent jusqu’à 90 mesures pendant la session. La vue calcule le débit moyen entre deux relevés espacés de dix secondes. Le premier point utilise une seconde de mesure. Le trafic de toutes les interfaces hors boucle locale est additionné, y compris les interfaces virtuelles. Les valeurs sont indicatives et peuvent compter un même flux plusieurs fois. Les interruptions de collecte laissent un vide dans les courbes.
+
+Un avertissement apparaît dès 90 % d’utilisation CPU, RAM ou disque racine, en cas d’erreur ou de perte réseau observée, ou quand un fichier attendu pose problème. Cliquez sur **Choisir les fichiers** pour renseigner jusqu’à 16 chemins absolus, un par ligne. Les contrôles vérifient le type, les droits de lecture et la taille non nulle. Les chemins sont inclus dans le registre et les exports. Aucun contenu de fichier ou de paquet réseau n’est collecté.
 
 ## Comment lire les données ?
 
@@ -50,7 +60,7 @@ L’API LWS consultée donne les échéances des hébergements associés à des 
 
 ## Nouvelles versions
 
-S-view vérifie par défaut les versions stables de [Armandodino/S-view](https://github.com/Armandodino/S-view) à l’ouverture, puis toutes les six heures. Pour installer sans intervention lors des prochaines publications, ouvrez **Mises à jour**, cliquez sur **Vérifier**, contrôlez le nom du dépôt puis cochez **Installer à la fermeture de S-view**. La case est disponible une fois le dépôt identifié. Après l’installation, rouvrez S-view.
+S-view vérifie par défaut les versions stables de [Armandodino/S-view](https://github.com/Armandodino/S-view) à l’ouverture, puis toutes les 30 minutes. Une notification Windows et un bouton dans S-view signalent une version prête. L’application doit rester ouverte, éventuellement réduite. Pour installer sans intervention lors des prochaines publications, ouvrez **Mises à jour**, cliquez sur **Vérifier**, contrôlez le nom du dépôt puis cochez **Installer à la fermeture de S-view**. La case est disponible une fois le dépôt identifié. Après l’installation, rouvrez S-view.
 
 L’accès aux publications est anonyme. Si le dépôt est privé ou si aucune version n’a été publiée, le tableau reste disponible. Le logiciel ne demande aucun jeton GitHub. L’installateur ne possède pas de signature Authenticode. Consultez [les garanties et limites](SECURITY.md).
 
@@ -70,7 +80,7 @@ Le premier script compile, teste et crée `native\S-view-Setup-x64.exe`. Le seco
 | Fichier | Rôle |
 | --- | --- |
 | SView.cs | Validation des fiches, registre local et contrôles visuels partagés |
-| MainWindow.cs, ScaledForm.cs | Tableau, formulaires, mise à l’échelle et aide intégrée |
+| MainWindow.cs, ScaledForm.cs, Dashboard.cs | Tableau, formulaires, mise à l’échelle et aide intégrée |
 | Network.cs | Lecture des API LWS et WebDAV |
 | Ssh.cs, Linux.txt | Validation de la cible et relevé Linux en lecture seule |
 | Updates.cs | Recherche de versions, téléchargement, vérification et installation |

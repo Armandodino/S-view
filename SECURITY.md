@@ -2,7 +2,7 @@
 
 ## Ce qui reste sur le poste
 
-Le registre est enregistré en clair dans `%LOCALAPPDATA%\S-view\Registre`. Les noms, offres, dates, hôtes, ports et comptes SSH peuvent apparaître dans un export. Ne saisissez jamais un secret dans le nom ou la description d’un service. Conservez les fichiers JSON et ICS dans un dossier privé.
+Le registre est enregistré en clair dans `%LOCALAPPDATA%\S-view\Registre`. Les noms, offres, dates, hôtes, chemins des fichiers surveillés, ports et comptes SSH peuvent apparaître dans un export. Ne saisissez jamais un secret dans le nom ou la description d’un service. Conservez les fichiers JSON et ICS dans un dossier privé.
 
 Les clés API et les mots de passe d’application ne sont pas écrits dans le registre. S-view les conserve en mémoire durant la connexion. La consultation SSH utilise le client OpenSSH local avec authentification par clé et vérification stricte de la clé d’hôte. Vérifiez chaque empreinte auprès de l’administrateur avant toute première connexion.
 

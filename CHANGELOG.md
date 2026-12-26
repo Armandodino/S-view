@@ -1,5 +1,11 @@
 # Historique de S-view
 
+## [0.3.0](docs/versions/0.3.0.md)
+
+- Fournisseur libre pour les serveurs, domaines, sauvegardes et autres contrats.
+- Courbes réseau, CPU, RAM et disque, avertissements et contrôle de fichiers Linux.
+- Notification Windows des versions disponibles et recherche toutes les 30 minutes.
+
 ## [0.2.0](docs/versions/0.2.0.md)
 
 - Ajustement du tableau, des filtres et des formulaires aux dimensions de l’écran et à la mise à l’échelle Windows.

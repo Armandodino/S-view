@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Net;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace SView {
@@ -42,12 +43,45 @@ namespace SView {
         throw new Friendly("Les indicateurs demandent un serveur Linux avec /proc, df et awk.");
       return new {uptime=uptime,ram=ram,disk=disk,load=load};
     }
-    public static object Measure(Target t) {
+    public static string[] Paths(string value){
+      var items=(value??"").Replace("\r\n","\n").Split('\n').Select(s=>s.Trim()).Where(s=>s.Length!=0).Distinct().ToArray();
+      if(items.Length>16)throw new Friendly("Indiquez 16 chemins au maximum.");
+      foreach(string s in items)
+        if(s.Length>240||!s.StartsWith("/")||s.Contains("'")||s.Any(Char.IsControl)||s.Split('/').Contains(".."))
+          throw new Friendly("Chaque chemin doit être absolu, sans apostrophe, caractère de contrôle ni segment parent.");
+      return items;
+    }
+    public static string FileChecks(string value){
+      var script=new StringBuilder();
+      foreach(var s in Paths(value)){
+        // Un nom littéral par test, sans expansion du shell.
+        script.Append("f='").Append(s).Append("'\n")
+          .Append("if [ ! -e \"$f\" ]; then r=absent; elif [ ! -f \"$f\" ]; then r=type; elif [ ! -r \"$f\" ]; then r=denied; elif [ ! -s \"$f\" ]; then r=empty; else r=ok; fi\nprintf 'SVFILE %s\\n' \"$r\"\n");
+      }
+      return script.ToString();
+    }
+    public static Metrics ReadMetrics(string output,int count){
+      var obj=Parse(output);
+      var m=Json.Create().Deserialize<Metrics>(Json.Create().Serialize(obj));
+      var n=Regex.Match(output,@"(?m)^SVNET ([0-9]+) ([0-9]+) ([0-9]+) ([0-9]+)\r?$");
+      if(!n.Success||!int.TryParse(n.Groups[1].Value,out m.cpu)||m.cpu>100||
+        !long.TryParse(n.Groups[2].Value,out m.rx)||!long.TryParse(n.Groups[3].Value,out m.tx)||!long.TryParse(n.Groups[4].Value,out m.errors))
+          throw new Friendly("Compteurs Linux indisponibles ou réinitialisés. Relancez le relevé.");
+      var total=Regex.Match(output,@"(?m)^SVCOUNT ([0-9]+[.][0-9]+) [0-9]+ [0-9]+ ([0-9]+) ([0-9]+) ([0-9]+)\r?$");
+      if(total.Success&&(!Double.TryParse(total.Groups[1].Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out m.stamp)
+          ||!long.TryParse(total.Groups[2].Value,out m.received)||!long.TryParse(total.Groups[3].Value,out m.sent)||!long.TryParse(total.Groups[4].Value,out m.lost)))
+        throw new Friendly("Compteurs de trafic incorrects.");
+      m.files=Regex.Matches(output,@"(?m)^SVFILE (ok|absent|type|denied|empty)\r?$").Cast<Match>().Select(x=>x.Groups[1].Value).ToArray();
+      if(m.files.Length!=count)throw new Friendly("Contrôle des fichiers incomplet.");
+      return m;
+    }
+    public static Metrics Measure(Target t,string files="") {
       Validate(t);
       string ssh=Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh.exe");
       if(!File.Exists(ssh))throw new Friendly("Le client OpenSSH de Windows n’est pas installé.");
       string command;
       using(var r=new StreamReader(typeof(Ssh).Assembly.GetManifestResourceStream("Linux.txt")))command=r.ReadToEnd();
+      command=command.Replace("\r","")+"\n"+FileChecks(files);
       string options="-F none -T -a -x -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no -o ClearAllForwardings=yes "+
                      "-o PreferredAuthentications=publickey -o ConnectTimeout=8 -o ConnectionAttempts=1";
       using(var p=new Process()) {
@@ -58,7 +92,7 @@ namespace SView {
         var stdout=Task.Run(()=>Drain(p.StandardOutput));
         var stderr=Task.Run(()=>Drain(p.StandardError));
         try {
-            byte[] bytes=Encoding.ASCII.GetBytes(command+"\n");
+            byte[] bytes=Encoding.UTF8.GetBytes(command+"\n");
             p.StandardInput.BaseStream.Write(bytes,0,bytes.Length);
             p.StandardInput.Close();
         }catch(IOException){}
@@ -70,11 +104,11 @@ namespace SView {
         if(p.ExitCode!=0){
           string msg=stderr.Result.ToLowerInvariant();
           if(msg.Contains("host key")||msg.Contains("identification has changed"))
-            throw new Friendly("Clé d’hôte inconnue ou modifiée. Vérifiez l’empreinte auprès de LWS avant de l’ajouter à OpenSSH.");
+            throw new Friendly("Clé d’hôte inconnue ou modifiée. Vérifiez l’empreinte auprès de l’administrateur avant de l’ajouter à OpenSSH.");
           if(msg.Contains("permission denied"))throw new Friendly("Accès refusé. Vérifiez le compte et la clé de votre agent OpenSSH.");
           throw new Friendly("Contrôle SSH impossible. Vérifiez la connexion et les autorisations Linux.");
         }
-        return Parse(stdout.Result);
+        return ReadMetrics(stdout.Result,Paths(files).Length);
       }
     }
   }

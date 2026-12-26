@@ -16,9 +16,9 @@ using System.Diagnostics;
 
 [assembly: AssemblyTitle("S-view")]
 [assembly: AssemblyProduct("S-view")]
-[assembly: AssemblyDescription("Serveurs, domaines et sauvegardes LWS — Édition Windows")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyDescription("Serveurs, domaines et sauvegardes — Édition Windows")]
+[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyFileVersion("0.3.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace SView {
   public sealed class Friendly : Exception { public Friendly(string message):base(message){} }
@@ -31,7 +31,7 @@ namespace SView {
   }
 
   public class Record {
-    public string id=Guid.NewGuid().ToString(), name="",type="vps",plan="",date="",mode="unknown",host="",user="",source="manual";
+    public string id=Guid.NewGuid().ToString(), name="",type="vps",plan="",date="",mode="unknown",host="",user="",source="manual",provider="",files="";
     public int port=22;
     [ScriptIgnore] public DateTime? Due {
       get { DateTime d;return DateTime.TryParseExact(date,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out d)?(DateTime?)d:null; }
@@ -39,7 +39,10 @@ namespace SView {
     public Target Access(){return new Target{host=host,user=user,port=port};}
     public void Validate(){
         name=(name??"").Trim();host=(host??"").Trim();user=(user??"").Trim();plan=(plan??"").Trim();date=date??"";
-        if(name.Length==0||name.Length>120||plan.Length>160||name.Any(char.IsControl)||plan.Any(char.IsControl)||!new[]{"vps","domain","cloud"}.Contains(type)||!new[]{"manual","auto","unknown"}.Contains(mode))throw new Friendly("Vérifiez le nom, l’offre et le renouvellement.");
+        provider=(provider??"").Trim();
+        if(provider.Length>80||provider.Any(Char.IsControl))throw new Friendly("Le fournisseur est limité à 80 caractères.");
+        files=type=="vps"?String.Join("\n",Ssh.Paths(files)):"";
+        if(name.Length==0||name.Length>120||plan.Length>160||name.Any(char.IsControl)||plan.Any(char.IsControl)||!new[]{"vps","domain","cloud","other"}.Contains(type)||!new[]{"manual","auto","unknown"}.Contains(mode))throw new Friendly("Vérifiez le nom, l’offre et le renouvellement.");
         if(date.Length!=0&&Due==null)throw new Friendly("Date non valide.");
         Guid g;
         if(!Guid.TryParse(id,out g))id=Guid.NewGuid().ToString();
@@ -62,7 +65,7 @@ namespace SView {
         foreach(var r in d.records){r.Validate();if(import)r.source="manual";}
         return d.records;
     }
-    public string ToJson(){return Json.Create().Serialize(new{version=1,demo=false,records=Rows.Select(r=>new{r.id,r.name,r.type,r.plan,r.date,r.mode,r.user,r.host,r.port,r.source})});}
+    public string ToJson(){return Json.Create().Serialize(new{version=1,demo=false,records=Rows.Select(r=>new{r.id,r.name,r.type,r.plan,r.date,r.mode,r.user,r.host,r.port,r.source,r.provider,r.files})});}
     public void Save(List<Record> next){
         if(next.Count>5000)throw new Friendly("Maximum de 5 000 fiches.");
         var old=Rows;
@@ -179,7 +182,7 @@ public sealed class SearchBox : TextBox {
       p.Controls.Add(v);return v;
     }
   }
-  public sealed class Metrics {public int ram,disk;public long uptime;public double load;}
+  public sealed class Metrics {public int ram,disk,cpu;public long rx,tx,errors,received,sent,lost;public double stamp;public string[] files=new string[0];public long uptime;public double load;}
   public sealed class Hosting {public string domain,package,date_expiration;}
   public sealed class Folder {public long? used,free;public List<Sessions.Entry> entries;}
 }

@@ -4,3 +4,30 @@ ram=$(awk '/^MemTotal:/{t=$2}/^MemAvailable:/{a=$2;found=1}END{if(t>0 && found)p
 disk=$(df -Pk / | awk 'END{gsub(/%/,"",$5);print $5}') || exit 2
 load=$(awk '{print $1}' /proc/loadavg) || exit 2
 printf 'LWSMETRICS %s %s %s %s\n' "$up" "$ram" "$disk" "$load"
+
+# Deux lectures des compteurs cumulés. Aucune capture du contenu des paquets.
+sample() {
+  awk '
+    FILENAME=="/proc/uptime" {time=$1}
+    FILENAME=="/proc/stat" && $1=="cpu" {
+      for(i=2;i<=9;i++) total+=$i
+      idle=$5+$6
+    }
+    FILENAME=="/proc/net/dev" && $1 ~ /:$/ && $1!="lo:" {
+      rx+=$2; tx+=$10; err+=$4+$5+$12+$13; n++
+    }
+    END {
+      if (total<=0 || !n) exit 2
+      printf "%.2f %.0f %.0f %.0f %.0f %.0f\n",time,total,idle,rx,tx,err
+    }' /proc/uptime /proc/stat /proc/net/dev
+}
+a=$(sample) || exit 2
+sleep 1 || exit 2
+b=$(sample) || exit 2
+awk -v a="$a" -v b="$b" 'BEGIN{
+  split(a,x); split(b,y)
+  for(i=1;i<=6;i++){ d[i]=y[i]-x[i]; if(d[i]<0)exit 2 }
+  if(!d[1] || !d[2] || d[3]>d[2])exit 2
+  printf "SVNET %.0f %.0f %.0f %.0f\n",100*(1-d[3]/d[2]),d[4]/d[1],d[5]/d[1],d[6]
+}' || exit 2
+printf 'SVCOUNT %s\n' "$b"

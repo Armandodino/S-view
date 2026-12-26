@@ -1,5 +1,5 @@
 #define Product "S-view"
-#define Version "0.2.0"
+#define Version "0.3.0"
 [Setup]
 AppId={{2C62E877-0A0F-4104-8816-93F11ACF72B9}
 AppName={#Product}
@@ -42,7 +42,7 @@ CreateUninstallRegKey=not Portable
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Messages]
 WelcomeLabel1=Installation de S-view
-WelcomeLabel2=Suivez vos abonnements LWS, vos serveurs Linux et vos sauvegardes Nextcloud.%n%nFermez S-view avant de continuer. Le registre existant est conservé. Aucun identifiant de service ne sera demandé.
+WelcomeLabel2=Suivez vos abonnements, vos serveurs Linux et vos sauvegardes WebDAV.%n%nFermez S-view avant de continuer. Le registre existant est conservé. Aucun identifiant de service ne sera demandé.
 FinishedHeadingLabel=S-view est installé
 FinishedLabel=Cliquez sur « Terminer » pour démarrer. Dans S-view, ouvrez « Aide » pour consulter le guide et « Mises à jour » pour configurer les prochaines installations.
 [Tasks]

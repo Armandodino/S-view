@@ -71,14 +71,30 @@ public class WindowTest {
   static int Test(){
     Application.EnableVisualStyles();
     Application.SetCompatibleTextRenderingDefault(false);
+    var sample=Ssh.ReadMetrics("LWSMETRICS 83241 43 61 0.46\nSVNET 21 4230 579 0\nSVFILE ok\nSVFILE empty\n",2);
+    Assert(sample.rx==4230&&sample.tx==579&&sample.cpu==21&&Reading.Status(sample).Contains("fichiers"),"Relevé");
+    try{Ssh.Paths("/tmp/name'unsafe");throw new Exception("Chemin invalide");}catch(Friendly){}
+    try{Ssh.ReadMetrics("LWSMETRICS 123 40 10 0.2\nSVNET 108 1 2 0\n",0);throw new Exception("CPU invalide");}catch(Friendly){}
+    var after=Ssh.ReadMetrics("LWSMETRICS 225 37 41 0.4\nSVNET 24 4 5 0\nSVCOUNT 225.00 888 333 50100 41500 6\n",0);
+    Reading.Interval(new Metrics{stamp=215,received=100,sent=1500,lost=5},after);
+    Assert(after.rx==5000&&after.tx==4000&&after.errors==1,"Intervalle de trafic");
+    Reading.Interval(new Metrics{stamp=214,received=80000,sent=100000},after);
+    Assert(after.rx==5000,"Compteur réinitialisé");
+    var points=new System.Collections.Generic.List<Reading>();
+    for(int i=0;i<=18;i++){
+      points.Add(new Reading{time=DateTime.UtcNow.AddSeconds((i-18)*10),data=new Metrics{load=0.56,ram=48+i/3,disk=64,cpu=16+i%7*6,rx=20000+i%5*20000,tx=100000+i%3*30000,uptime=832400,files=new[]{"ok","empty"}}});
+    }
+    using(var dash=new Dashboard(new Record{name="Serveur de démonstration",host="demo.example",provider="Exemple",files="/srv/archives/base.sql\n/srv/archives/fichiers.tar"},points,null,delegate{})){
+      dash.ShowInTaskbar=false;dash.Opacity=0;dash.Show();Scales(dash,"supervision");Shot(dash,"suivi");dash.Close();
+    }
     var where=Path.Combine(Environment.CurrentDirectory,"essai-"+Guid.NewGuid().ToString("N").Substring(0,7));
     var db=new Inventory(where);
-    var r=new Record{name="Serveur de test",user="suivi",host="192.0.2.1",date="2027-01-03",plan="VPS KVM"};
+    var r=new Record{name="Serveur de test",user="suivi",host="192.0.2.1",date="2027-01-03",plan="VPS KVM",provider="Hébergeur",files="/srv/test"};
     db.Write(r,null);
     db.Write(new Record{name="domaine.example",type="domain",mode="auto",date="2027-03-01"},null);
     db.Write(new Record{name="Nextcloud",type="cloud",date="2027-05-02"},null);
     db=new Inventory(where);
-    if(db.Rows.Count!=3||db.Rows[0].name!=r.name)throw new Exception("Record error");
+    if(db.Rows.Count!=3||db.Rows[0].name!=r.name||db.Rows[0].provider!="Hébergeur"||db.Rows[0].files!="/srv/test")throw new Exception("Record error");
     var transfer=new Inventory(Path.Combine(where,"other"));
     if(transfer.Import(Path.Combine(where,"registre.json"))!=3||transfer.Import(Path.Combine(where,"registre.json"))!=0)throw new Exception("Import");
     string cal=MainWindow.Calendar(db.Rows);
@@ -93,7 +109,7 @@ public class WindowTest {
       Dialog(f,"Mises à jour","versions");
       Dialog(f,"Serveurs SSH","ssh");
       Dialog(f,"Connexion LWS","lws");
-      Dialog(f,"Nextcloud","cloud");
+      Dialog(f,"WebDAV","cloud");
       Dialog(f,"Aide","aide");
       var b=f.Controls.OfType<TextBox>().First();b.Text="Nextcloud";Application.DoEvents();if(f.Count!=1)throw new Exception("Recherche");
       b.Text="";if(f.Count!=3)throw new Exception("Recherche");

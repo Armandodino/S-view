@@ -1,11 +1,11 @@
-S-view 0.2.0 pour Windows 10 et 11 x64
+S-view 0.3.0 pour Windows 10 et 11 x64
 Édition de bureau native en C# · .NET Framework 4.8
 
 Démarrage
 
-Cliquez sur « Ajouter ». Sélectionnez Serveur VPS, Domaine ou Nextcloud, puis indiquez le nom et l’échéance figurant dans votre espace client LWS. Décochez la date si elle est inconnue. Cliquez sur une ligne pour la modifier ou la retirer du registre local. L’application ne modifie pas vos contrats.
+Cliquez sur « Ajouter ». Sélectionnez Serveur, Domaine, Sauvegarde ou Autre service. Indiquez le nom, le fournisseur de votre choix et la date d’échéance du contrat. Décochez la date si elle est inconnue. Cliquez sur une ligne pour la modifier ou la retirer du registre local. L’application ne modifie pas vos contrats.
 
-Si vous avez déjà utilisé le fichier HTML, ouvrez ses réglages, cliquez sur « Exporter le registre » puis sélectionnez le fichier JSON dans « Importer » sur la version Windows. Les doublons de même nom et de même type sont ignorés. Le fichier JSON contient les adresses et comptes SSH saisis, sans les mots de passe. Gardez-le dans un emplacement privé.
+Si vous avez déjà utilisé le fichier HTML, ouvrez ses réglages, cliquez sur « Exporter le registre » puis sélectionnez le fichier JSON dans « Importer » sur la version Windows. Les doublons de même nom et de même type sont ignorés. Le fichier JSON contient les chemins, adresses et comptes SSH saisis, sans les mots de passe. Gardez-le dans un emplacement privé.
 
 Le registre est enregistré localement dans %LOCALAPPDATA%\S-view\Registre. Le bouton Exporter permet d’en garder une copie. La désinstallation laisse le registre sur votre ordinateur.
 
@@ -15,20 +15,24 @@ Connexion LWS
 Saisissez votre numéro client sans LWS- et votre clé API de production depuis une adresse IP autorisée dans le panneau LWS. Les dates reçues concernent les hébergements associés aux domaines. Les fiches manuelles sont conservées. Confirmez les échéances du domaine dans LWS Panel si les contrats sont distincts. Les échéances VPS et Nextcloud sont à saisir. Aucune commande ni aucun paiement ne sont déclenchés.
 
 Serveurs SSH
-Dans la fiche VPS, renseignez l’adresse et l’utilisateur SSH. Le client OpenSSH de Windows, une clé par défaut ou un agent et une clé d’hôte préalablement vérifiée sont nécessaires. Le contrôle lit la mémoire, le disque racine, la charge et le temps de fonctionnement du serveur Linux. Cliquez sur Contrôler pour le détail. Une erreur d’accès ne prouve pas que le serveur est éteint.
+Dans la fiche Serveur, renseignez l’adresse et l’utilisateur SSH. Le client OpenSSH de Windows, une clé par défaut ou un agent et une clé d’hôte préalablement vérifiée sont nécessaires. Le contrôle lit la mémoire, le disque racine, la charge et le temps de fonctionnement du serveur Linux. Sélectionnez un serveur puis cliquez sur « Vue en direct ». En cas d’échec, vérifiez les droits et la connectivité avant de conclure à une panne.
 
-Nextcloud
+La vue relève les compteurs toutes les dix secondes. Le débit est calculé sur l’intervalle écoulé, ou sur une seconde au premier relevé et après une interruption. Les graphiques conservent les 90 derniers points de la session. Le trafic agrège les interfaces Linux hors boucle locale, y compris les interfaces virtuelles qui peuvent compter deux fois un flux. Il ne s’agit pas d’une mesure continue du volume facturé. Une utilisation de 90 % du CPU, de la RAM ou du disque et toute perte ou erreur réseau pendant la mesure déclenchent un avertissement visuel.
+
+« Choisir les fichiers » permet de suivre jusqu’à 16 fichiers par serveur. Entrez un chemin Linux absolu par ligne. Les chemins font partie des exports privés. Un fichier non vide ne garantit pas que son contenu est correct. Aucun fichier n’est lu ou téléchargé. Les contrôles utilisent les permissions de l’utilisateur SSH.
+
+WebDAV et Nextcloud
 Saisissez l’URL WebDAV HTTPS complète du dossier, après vérification de son domaine, et un mot de passe d’application dédié. Double-cliquez sur les sous-dossiers. La liste permet de vérifier la présence, le volume et la date de modification des fichiers. Elle ne valide pas la restauration d’une sauvegarde. Aucun fichier n’est téléchargé, créé ni supprimé.
 
-Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation et Nextcloud toutes les 5 minutes lorsque le dossier est ouvert. Les secrets de connexion restent en mémoire pour la session. La fermeture du programme déconnecte les services.
+Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation et WebDAV toutes les 5 minutes lorsque le dossier est ouvert. Les secrets de connexion restent en mémoire pour la session. La fermeture du programme déconnecte les services.
 
 Exporter les rappels produit un fichier ICS à importer dans un agenda. Les alarmes à J−30, J−7 et J−1 dépendent de la prise en charge par l’agenda. Mettez votre calendrier à jour après renouvellement.
 
 Mises à jour
 
-La recherche utilise le dépôt public Armandodino/S-view sur GitHub. Elle fonctionne au démarrage et toutes les six heures quand S-view est ouvert. Le registre reste local. Si le dépôt est privé ou si la première version n’a pas été publiée, le bouton Vérifier vous le signale.
+La recherche utilise le dépôt public Armandodino/S-view sur GitHub. Elle fonctionne au démarrage et toutes les 30 minutes quand S-view est ouvert, même réduit. Le registre reste local. Si le dépôt est privé ou si la première version n’a pas été publiée, le bouton Vérifier vous le signale.
 
-Lorsqu’une version plus récente est prête, ouvrez Mises à jour et cliquez sur Installer. Pour automatiser aussi cette dernière étape, vérifiez le nom du dépôt puis cochez Installer à la fermeture de S-view. Cette autorisation peut être retirée à tout moment. Fermez S-view puis rouvrez-le une fois l’installation terminée.
+Dès qu’une nouvelle version est prête, Windows peut afficher une notification. Cliquez dessus ou sur le bouton Installer dans S-view puis confirmez. Si les notifications Windows sont désactivées, le bouton reste visible. Pour automatiser aussi cette dernière étape, vérifiez le nom du dépôt puis cochez Installer à la fermeture de S-view. Cette autorisation peut être retirée à tout moment. Fermez S-view puis rouvrez-le une fois l’installation terminée.
 
 Les contrôles portent sur le dépôt, la taille, l’empreinte SHA-256 annoncée par GitHub et la version du programme. L’installeur ne dispose pas de signature d’éditeur Windows. La sécurité de la publication dépend du compte qui gère le dépôt.
 
