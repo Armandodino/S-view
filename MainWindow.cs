@@ -179,7 +179,7 @@ namespace SView {
       Place(brand,18,14,160,40);
       for(int i=0;i<nav.Count;i++)Place(nav[i],10,68+i*42,s-20,38);
       Place(author,18,h-98,s-30,40);Place(help,12,h-50,58,36);Place(updates,76,h-50,s-88,36);
-      foreach(var p in pages){p.SetBounds(Px(s),0,ClientSize.Width-Px(s),ClientSize.Height-Px(32));p.Layout(w-s,h-32);}
+      foreach(var p in pages){p.SetBounds(Px(s),0,ClientSize.Width-Px(s),ClientSize.Height-Px(32));p.Compose(w-s,h-32);}
       Place(footer,s+28,h-30,w-s-56,26);
     }
     void PaintEmpty(object sender,PaintEventArgs e){

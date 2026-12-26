@@ -14,7 +14,7 @@ namespace SView {
   public abstract class Page : Panel {
     protected readonly MainWindow W;
     readonly Label subtitleLabel;
-    public void Layout(int w,int h){Put(subtitleLabel,29,53,w-57,24);Arrange(w,h);}
+    public void Compose(int w,int h){Put(subtitleLabel,29,53,w-57,24);Arrange(w,h);}
     protected Page(MainWindow w,string title,string subtitle){
       W=w;BackColor=UI.Bg;Visible=false;DoubleBuffered=true;Name=title;
       UI.Label(this,title,28,14,420,38,19,true);
@@ -160,7 +160,7 @@ namespace SView {
   public sealed class ServersPage : Page {
     readonly DataGridView list,disks,procs,checks;readonly Label name,state,empty;readonly Trend net,res;
     readonly Button term,refresh,edit,files,add;readonly System.Windows.Forms.Timer poll=new System.Windows.Forms.Timer{Interval=10000};
-    Record current;bool reading;
+    Record current;bool reading,narrow;
     public ServersPage(MainWindow w):base(w,"Serveurs","Mesures en direct par SSH, en lecture seule."){
       list=Table(this,new[]{"Serveur","État"},new[]{52,48},new[]{90,90});
       add=UI.Button(this,"+  Serveur",0,0,120,()=>{W.Edit(null,"vps");Arrive();});
@@ -171,7 +171,7 @@ namespace SView {
       files=UI.Button(this,"Contrôles",0,0,104,()=>{if(current!=null){W.ChooseFiles(current);Show(current);}});
       W.Describe(files,"Choisir les fichiers dont la présence est vérifiée sur ce serveur.");
       net=new Trend(new List<Reading>(),true);res=new Trend(new List<Reading>(),false);Controls.Add(net);Controls.Add(res);
-      disks=Table(this,new[]{"Disque","Utilisé"},new[]{42,58},new[]{60,110});
+      disks=Table(this,new[]{"Disque","Utilisé"},new[]{42,58},new[]{74,104});
       procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{104,54,54});
       checks=Table(this,new[]{"Contrôle","État"},new[]{62,38},new[]{110,70});
       empty=UI.Label(this,"Aucun serveur. Cliquez sur « + Serveur » pour ajouter une adresse et un utilisateur SSH.",300,150,560,50,11,false);
@@ -187,7 +187,9 @@ namespace SView {
       int half=(cw-14)/2,ch=Math.Max(140,Math.Min(240,(h-top-16)*52/100));
       Put(res,x,top,half,ch);Put(net,x+half+14,top,half,ch);
       int y=top+ch+14,t=(cw-28)/3,bh=h-y-16;
-      Put(disks,x,y,t,bh);Put(procs,x+t+14,y,t,bh);Put(checks,x+2*(t+14),y,cw-2*(t+14),bh);
+      narrow=cw<600;procs.Visible=current!=null&&!narrow;
+      if(narrow){Put(disks,x,y,half,bh);Put(procs,x,y,half,bh);Put(checks,x+half+14,y,half,bh);}
+      else{Put(disks,x,y,t,bh);Put(procs,x+t+14,y,t,bh);Put(checks,x+2*(t+14),y,cw-2*(t+14),bh);}
       Put(empty,x,150,cw,60);
     }
     public override void Arrive(){
@@ -211,7 +213,7 @@ namespace SView {
     }
     void Show(Record r){
       current=r;bool on=r!=null;
-      foreach(Control c in new Control[]{name,state,term,refresh,edit,files,net,res,disks,procs,checks})c.Visible=on;
+      foreach(Control c in new Control[]{name,state,term,refresh,edit,files,net,res,disks,procs,checks})c.Visible=on&&!(c==procs&&narrow);
       empty.Visible=!on;if(!on)return;
       name.Text=r.name;var h=W.Series(r);net.Points=h;res.Points=h;
       var last=h.LastOrDefault();var m=last==null?null:last.data;
