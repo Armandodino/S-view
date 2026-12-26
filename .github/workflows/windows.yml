@@ -58,6 +58,15 @@ jobs:
         run: |
           .\Compiler.ps1
           .\Verifier-Installation.ps1
+      - name: Garder l’installateur d’essai
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: s-view-essai
+          path: |
+            native/S-view-Setup-x64.exe
+            native-page-*.png
+          retention-days: 7
       - name: Vérifier le numéro et préparer les fichiers de publication
         if: (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.release != ''))
         shell: pwsh
