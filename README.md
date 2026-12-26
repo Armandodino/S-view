@@ -30,9 +30,10 @@ Si vous utilisez la version 0.1, installez la version actuelle par-dessus. Depui
 | Rechercher | Filtrer par nom, fournisseur, offre ou adresse de serveur. |
 | Tous les services | Sélectionner un type de contrat, les échéances sous 30 jours, les dates dépassées ou les fiches sans date. |
 | Exporter les rappels | Produire un calendrier ICS à importer dans votre agenda, avec alarmes à J−30, J−7 et J−1. |
-| Connexion LWS | Lire les hébergements depuis le compte LWS et conserver les fiches manuelles. |
+| Paramètres | Connecter le compte LWS, les clouds et les serveurs, tester les accès et régler les contrôles automatiques. |
+| Ouvrir | Dans la colonne Site, ouvrir le site de la fiche dans le navigateur. |
 | Serveurs SSH | Vérifier un serveur Linux, tous les serveurs renseignés ou activer un relevé toutes les minutes. |
-| WebDAV | Parcourir les dossiers par WebDAV et consulter les noms, volumes, dates de modification et quotas disponibles. |
+| Fichiers cloud | Parcourir les dossiers d’un Nextcloud ou d’un service WebDAV et consulter les noms, volumes, dates de modification et quotas disponibles. |
 | Aide | Lire le guide intégré, y compris hors connexion. Survolez aussi les champs pour afficher une explication. |
 | Mises à jour | Vérifier la version installée, chercher une publication et choisir si elle doit être installée à la fermeture. |
 
@@ -48,7 +49,7 @@ Un avertissement apparaît dès 90 % d’utilisation CPU, RAM ou disque racine, 
 
 ## Comment lire les données ?
 
-**Expiration** est la date d’échéance du contrat. **Délai** donne le nombre de jours restants. Une date passée reste visible jusqu’à sa correction. **Renouvellement** indique le choix enregistré localement. Le modifier ne déclenche aucun paiement. **État SSH** affiche le résultat du dernier relevé. Le détail indique la mémoire, le disque racine, la charge sur une minute et le temps de fonctionnement.
+**Expiration** est la date d’échéance du contrat. **Délai** donne le nombre de jours restants. Une date passée reste visible jusqu’à sa correction. **Renouvellement** indique le choix enregistré localement. Le modifier ne déclenche aucun paiement. **État** indique si le site répond et si son certificat reste valable au moins 14 jours. Pour un serveur, il affiche le dernier relevé SSH. Le détail indique la mémoire, le disque racine, la charge sur une minute et le temps de fonctionnement.
 
 L’API LWS consultée donne les échéances des hébergements associés à des domaines. Si le nom de domaine a son propre contrat, vérifiez sa date dans LWS Panel. Les échéances VPS et Nextcloud sont saisies manuellement. La présence d’un fichier dans Nextcloud ne confirme pas qu’il est restaurable.
 
@@ -56,7 +57,7 @@ L’API LWS consultée donne les échéances des hébergements associés à des 
 | --- | --- | --- |
 | LWS | Numéro client sans le préfixe LWS-, clé API de production et adresse IP autorisée | À la connexion puis toutes les 6 h |
 | SSH | Hôte, utilisateur, port et client OpenSSH Windows configuré avec une clé et une empreinte d’hôte déjà vérifiée | Sur demande ou toutes les 60 s après activation |
-| Nextcloud | Adresse HTTPS WebDAV complète du dossier, identifiant et mot de passe d’application dédié | À l’ouverture du dossier, sur demande et toutes les 5 min |
+| Nextcloud | Adresse habituelle du site, identifiant et mot de passe d’application dédié | À l’ouverture du dossier, sur demande et toutes les 5 min |
 
 ## Nouvelles versions
 
@@ -81,7 +82,8 @@ Le premier script compile, teste et crée `native\S-view-Setup-x64.exe`. Le seco
 | --- | --- |
 | SView.cs | Validation des fiches, registre local et contrôles visuels partagés |
 | MainWindow.cs, ScaledForm.cs, Dashboard.cs | Tableau, formulaires, mise à l’échelle et aide intégrée |
-| Network.cs | Lecture des API LWS et WebDAV |
+| Settings.cs, Vault.cs | Paramètres, connexions et coffre de Windows |
+| Network.cs | Lecture des API LWS et WebDAV, état des sites |
 | Ssh.cs, Linux.txt | Validation de la cible et relevé Linux en lecture seule |
 | Updates.cs | Recherche de versions, téléchargement, vérification et installation |
 | OfflineTests.cs, WindowTest.cs, UpdateTests.cs | Tests des connecteurs, de l’affichage et des mises à jour |

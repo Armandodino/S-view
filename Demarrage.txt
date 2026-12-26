@@ -1,4 +1,4 @@
-S-view 0.3.0 pour Windows 10 et 11 x64
+S-view 0.4.0 pour Windows 10 et 11 x64
 Édition de bureau native en C# · .NET Framework 4.8
 
 Démarrage
@@ -11,7 +11,13 @@ Le registre est enregistré localement dans %LOCALAPPDATA%\S-view\Registre. Le b
 
 Accès aux services
 
-Connexion LWS
+Paramètres
+La page Paramètres réunit le compte LWS, les clouds et les serveurs. Modifier, Tester et Oublier l’accès agissent sur la ligne choisie. Les mots de passe mémorisés sont conservés dans le coffre de Windows, jamais dans le registre.
+
+État des sites
+Ajoutez l’adresse https:// d’un site dans sa fiche. La colonne État indique s’il répond et si son certificat expire dans moins de 14 jours. Cliquez sur « Ouvrir » pour l’afficher dans le navigateur.
+
+Compte LWS
 Saisissez votre numéro client sans LWS- et votre clé API de production depuis une adresse IP autorisée dans le panneau LWS. Les dates reçues concernent les hébergements associés aux domaines. Les fiches manuelles sont conservées. Confirmez les échéances du domaine dans LWS Panel si les contrats sont distincts. Les échéances VPS et Nextcloud sont à saisir. Aucune commande ni aucun paiement ne sont déclenchés.
 
 Serveurs SSH
@@ -22,9 +28,9 @@ La vue relève les compteurs toutes les dix secondes. Le débit est calculé sur
 « Choisir les fichiers » permet de suivre jusqu’à 16 fichiers par serveur. Entrez un chemin Linux absolu par ligne. Les chemins font partie des exports privés. Un fichier non vide ne garantit pas que son contenu est correct. Aucun fichier n’est lu ou téléchargé. Les contrôles utilisent les permissions de l’utilisateur SSH.
 
 WebDAV et Nextcloud
-Saisissez l’URL WebDAV HTTPS complète du dossier, après vérification de son domaine, et un mot de passe d’application dédié. Double-cliquez sur les sous-dossiers. La liste permet de vérifier la présence, le volume et la date de modification des fichiers. Elle ne valide pas la restauration d’une sauvegarde. Aucun fichier n’est téléchargé, créé ni supprimé.
+Collez l’adresse habituelle de votre Nextcloud, puis saisissez votre identifiant et un mot de passe d’application dédié. Le bouton « Créer un mot de passe d’application » ouvre la bonne page. Pour un autre service, collez l’URL WebDAV complète du dossier. Double-cliquez sur les sous-dossiers. La liste permet de vérifier la présence, le volume et la date de modification des fichiers. Elle ne valide pas la restauration d’une sauvegarde. Aucun fichier n’est téléchargé, créé ni supprimé.
 
-Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation et WebDAV toutes les 5 minutes lorsque le dossier est ouvert. Les secrets de connexion restent en mémoire pour la session. La fermeture du programme déconnecte les services.
+Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation et WebDAV toutes les 5 minutes lorsque le dossier est ouvert. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées à la fermeture.
 
 Exporter les rappels produit un fichier ICS à importer dans un agenda. Les alarmes à J−30, J−7 et J−1 dépendent de la prise en charge par l’agenda. Mettez votre calendrier à jour après renouvellement.
 

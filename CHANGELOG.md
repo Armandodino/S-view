@@ -1,5 +1,11 @@
 # Historique de S-view
 
+## [0.4.0](docs/versions/0.4.0.md)
+
+- Page Paramètres pour LWS, les clouds et les serveurs, avec test des connexions.
+- Connexion Nextcloud à partir de l’adresse du site, plusieurs clouds, mots de passe dans le coffre de Windows.
+- État des sites et des certificats dans le tableau, avec ouverture directe.
+
 ## [0.3.0](docs/versions/0.3.0.md)
 
 - Fournisseur libre pour les serveurs, domaines, sauvegardes et autres contrats.

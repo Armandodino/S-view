@@ -28,6 +28,21 @@ namespace SView {
             Reject(()=>Ssh.Parse("LWSMETRICS 1 101 2 0.1"));
             foreach(var bad in new[]{"a b","-q","x%h","x@y","x/y"})Reject(()=>Ssh.Validate(new Target{host=bad,user="suivi",port=22}));
             foreach(var valid in new[]{"2001:db8::1","192.0.2.10","app.example"})Ssh.Validate(new Target{host=valid,user="suivi",port=2222});
+            foreach(var pasted in new[]{"cloud.example","https://cloud.example/","https://cloud.example/login?redirect=1","https://cloud.example/index.php/apps/files/","https://cloud.example/apps/files/files?dir=/","https://cloud.example/settings/user/security"})
+                Require(Sessions.CloudBase(pasted)=="https://cloud.example");
+            Require(Sessions.CloudBase("https://site.example/nuage/apps/files")=="https://site.example/nuage");
+            Require(Sessions.CloudFolder("cloud.example","jean dupont")=="https://cloud.example/remote.php/dav/files/jean%20dupont/");
+            Require(Sessions.CloudFolder("https://cloud.example/remote.php/dav/files/jean","autre")=="https://cloud.example/remote.php/dav/files/jean/");
+            Reject(()=>Sessions.CloudBase("http://cloud.example"));
+            Require(Sessions.ParseUser("{\"ocs\":{\"meta\":{},\"data\":{\"id\":\"nx-1\"}}}")=="nx-1"&&Sessions.ParseUser("{\"ocs\":{\"data\":[]}}")==null);
+            Vault.Memory=new System.Collections.Generic.Dictionary<string,Login>();
+            Vault.Write("a",new Login{user="u",key="k",url="https://cloud.example/x"});
+            Require(Vault.Read("a","https://CLOUD.example/y").key=="k"&&Vault.Read("a","https://autre.example/")==null);
+            Vault.Delete("a");Require(Vault.Read("a","https://cloud.example/")==null);
+            Require(Sites.Address("exemple.com")=="https://exemple.com/"&&Sites.Address(" ")=="");
+            Reject(()=>Sites.Address("http://exemple.com"));Reject(()=>Sites.Address("file:///c:/x"));Reject(()=>Sites.Address("https://a:b@exemple.com"));
+            Require(Sites.Describe(200,120,60,null).ok&&Sites.Describe(403,1,null,null).ok);
+            Require(!Sites.Describe(200,1,9,null).ok&&!Sites.Describe(500,1,60,null).ok&&Sites.Describe(0,1,null,"Hors ligne").text=="Hors ligne");
             Console.WriteLine("OK - analyse des données LWS et Nextcloud, métriques et validation SSH hors ligne.");
         }
     }

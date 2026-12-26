@@ -87,14 +87,15 @@ public class WindowTest {
     using(var dash=new Dashboard(new Record{name="Serveur de démonstration",host="demo.example",provider="Exemple",files="/srv/archives/base.sql\n/srv/archives/fichiers.tar"},points,null,delegate{})){
       dash.ShowInTaskbar=false;dash.Opacity=0;dash.Show();Scales(dash,"supervision");Shot(dash,"suivi");dash.Close();
     }
+    Vault.Memory=new System.Collections.Generic.Dictionary<string,Login>();
     var where=Path.Combine(Environment.CurrentDirectory,"essai-"+Guid.NewGuid().ToString("N").Substring(0,7));
     var db=new Inventory(where);
     var r=new Record{name="Serveur de test",user="suivi",host="192.0.2.1",date="2027-01-03",plan="VPS KVM",provider="Hébergeur",files="/srv/test"};
     db.Write(r,null);
     db.Write(new Record{name="domaine.example",type="domain",mode="auto",date="2027-03-01"},null);
-    db.Write(new Record{name="Nextcloud",type="cloud",date="2027-05-02"},null);
+    db.Write(new Record{name="Nextcloud",type="cloud",date="2027-05-02",plan="https://cloud.example"},null);
     db=new Inventory(where);
-    if(db.Rows.Count!=3||db.Rows[0].name!=r.name||db.Rows[0].provider!="Hébergeur"||db.Rows[0].files!="/srv/test")throw new Exception("Record error");
+    if(db.Rows.Count!=3||db.Rows[0].name!=r.name||db.Rows[0].provider!="Hébergeur"||db.Rows[0].files!="/srv/test"||db.Rows[2].web!="https://cloud.example/"||db.Rows[2].plan!="")throw new Exception("Record error");
     var transfer=new Inventory(Path.Combine(where,"other"));
     if(transfer.Import(Path.Combine(where,"registre.json"))!=3||transfer.Import(Path.Combine(where,"registre.json"))!=0)throw new Exception("Import");
     string cal=MainWindow.Calendar(db.Rows);
@@ -108,8 +109,8 @@ public class WindowTest {
       Dialog(f,"Ajouter","fiche");
       Dialog(f,"Mises à jour","versions");
       Dialog(f,"Serveurs SSH","ssh");
-      Dialog(f,"Connexion LWS","lws");
-      Dialog(f,"WebDAV","cloud");
+      Dialog(f,"Paramètres","parametres");
+      Dialog(f,"Fichiers cloud","cloud");
       Dialog(f,"Aide","aide");
       var b=f.Controls.OfType<TextBox>().First();b.Text="Nextcloud";Application.DoEvents();if(f.Count!=1)throw new Exception("Recherche");
       b.Text="";if(f.Count!=3)throw new Exception("Recherche");

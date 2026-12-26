@@ -84,7 +84,7 @@ namespace SView {
           grid.DefaultCellStyle.Padding=new Padding(Px(9),0,Px(2),0);
           grid.RowTemplate.Height=Px(44);
           for(int j=0;j<grid.RowCount;j++)grid.Rows[j].Height=Px(44);
-          int[] minima=main?new[]{125,106,122,102,139,155}:new[]{185,87,142};
+          int[] minima=main?new[]{128,100,110,90,132,140,72}:new[]{185,87,142};
           for(int j=0;j<grid.ColumnCount;j++)grid.Columns[j].MinimumWidth=Px(minima[j]);
           grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.None;
           grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;

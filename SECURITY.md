@@ -4,9 +4,9 @@
 
 Le registre est enregistré en clair dans `%LOCALAPPDATA%\S-view\Registre`. Les noms, offres, dates, hôtes, chemins des fichiers surveillés, ports et comptes SSH peuvent apparaître dans un export. Ne saisissez jamais un secret dans le nom ou la description d’un service. Conservez les fichiers JSON et ICS dans un dossier privé.
 
-Les clés API et les mots de passe d’application ne sont pas écrits dans le registre. S-view les conserve en mémoire durant la connexion. La consultation SSH utilise le client OpenSSH local avec authentification par clé et vérification stricte de la clé d’hôte. Vérifiez chaque empreinte auprès de l’administrateur avant toute première connexion.
+Les clés API et les mots de passe d’application ne sont pas écrits dans le registre. Si « Mémoriser dans le coffre de Windows » reste coché, ils sont confiés au Gestionnaire d’identification de Windows, chiffrés pour votre compte et liés à l’adresse saisie. Sinon, S-view les garde en mémoire jusqu’à la fermeture. « Oublier l’accès » les retire de l’ordinateur. Un programme lancé sous votre compte Windows peut lire ce coffre : verrouillez votre session. La consultation SSH utilise le client OpenSSH local avec authentification par clé et vérification stricte de la clé d’hôte. Vérifiez chaque empreinte auprès de l’administrateur avant toute première connexion.
 
-Avant de saisir le mot de passe d’application Nextcloud, contrôlez soigneusement le domaine de l’adresse WebDAV HTTPS. Utilisez des comptes à droits limités. Les fonctions LWS, SSH et Nextcloud proposées consultent les informations distantes. La suppression d’une fiche concerne uniquement le registre du poste.
+Avant de saisir le mot de passe d’application Nextcloud, contrôlez soigneusement le domaine de l’adresse HTTPS. La vérification des sites ouvre leur page publique sans envoyer d’identifiant. Utilisez des comptes à droits limités. Les fonctions LWS, SSH et Nextcloud proposées consultent les informations distantes. La suppression d’une fiche concerne uniquement le registre du poste.
 
 ## Mises à jour
 

@@ -120,6 +120,11 @@ namespace SView {
         if(names.Length==0)files.Items.Add("Aucun chemin configuré. Cliquez sur « Choisir les fichiers » pour démarrer.");
         for(int i=0;i<names.Length;i++){
           string s=m==null||i>=m.files.Length?"wait":m.files[i];
+          if(names[i].StartsWith("/run/sview/",StringComparison.Ordinal)){
+            // Témoins écrits par la vérification des plateformes installée sur le serveur.
+            files.Items.Add((s=="ok"?"Tout va bien":s=="wait"?"Non vérifié":"À vérifier")+"    ·    "+names[i].Substring(11).Replace("-en-ligne","  ·  site en ligne").Replace("-certificat","  ·  certificat"));
+            continue;
+          }
           files.Items.Add((s=="ok"?"Présent et non vide":s=="type"?"Pas un fichier":s=="denied"?"Lecture refusée":s=="empty"?"Fichier vide":s=="absent"?"Absent ou inaccessible":"Non vérifié")+"    ·    "+names[i]);
         }
         net.Invalidate();resources.Invalidate();
