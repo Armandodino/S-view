@@ -1,9 +1,9 @@
 #define Product "S-view"
-#define Version "0.4.0"
+#define Version "1.0.0"
 [Setup]
 AppId={{2C62E877-0A0F-4104-8816-93F11ACF72B9}
 AppName={#Product}
-AppPublisher=Armandodino
+AppPublisher=Armando ANZAN
 AppPublisherURL=https://github.com/Armandodino/S-view
 AppUpdatesURL=https://github.com/Armandodino/S-view/releases
 AppVersion={#Version}
@@ -31,6 +31,8 @@ OutputBaseFilename=S-view-Setup-x64
 VersionInfoVersion={#Version}.0
 VersionInfoDescription=Installation de S-view
 VersionInfoProductName=S-view
+VersionInfoCompany=Armando ANZAN
+VersionInfoCopyright=© 2026 Armando ANZAN
 UsePreviousAppDir=yes
 UsePreviousTasks=yes
 ChangesAssociations=no

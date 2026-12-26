@@ -31,3 +31,9 @@ awk -v a="$a" -v b="$b" 'BEGIN{
   printf "SVNET %.0f %.0f %.0f %.0f\n",100*(1-d[3]/d[2]),d[4]/d[1],d[5]/d[1],d[6]
 }' || exit 2
 printf 'SVCOUNT %s\n' "$b"
+# Détails facultatifs : une commande absente ne bloque pas le relevé.
+df -Pk 2>/dev/null | awk 'NR>1 && $1 ~ /^\/dev\// && !seen[$1]++ && n<6 {gsub(/%/,"",$5); printf "SVDISK %s %.0f %.0f %s\n",$5,$3,$2,$6; n++}'
+ps -eo pcpu=,pmem=,comm= --sort=-pcpu 2>/dev/null | awk 'NR<=6 {c=$1; m=$2; $1=$2=""; sub(/^ +/,""); printf "SVPROC %s %s %s\n",c,m,substr($0,1,40)}'
+if command -v systemctl >/dev/null 2>&1; then systemctl list-units --state=failed --no-legend --plain 2>/dev/null | awk 'n<8 {print "SVFAIL " substr($1,1,80); n++}'; fi
+if command -v nproc >/dev/null 2>&1; then printf 'SVCORE %s\n' "$(nproc)"; fi
+true

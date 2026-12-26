@@ -159,6 +159,128 @@ namespace SView {
                 return result;
             }
         }
+        // ---- Actions sur les fichiers
+        const int Chunk=20*1024*1024;
+        static readonly HttpClient Transfer=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false}){Timeout=System.Threading.Timeout.InfiniteTimeSpan};
+        sealed class Counted : Stream {
+            readonly Stream inner;readonly long limit;readonly Action<int> moved;long done;
+            public Counted(Stream s,long max,Action<int> progress){inner=s;limit=max;moved=progress;}
+            public override int Read(byte[] b,int o,int n){n=(int)Math.Min(n,limit-done);if(n<=0)return 0;n=inner.Read(b,o,n);done+=n;if(n>0)moved(n);return n;}
+            public override bool CanRead{get{return true;}} public override bool CanSeek{get{return false;}} public override bool CanWrite{get{return false;}}
+            public override long Length{get{return limit;}} public override long Position{get{return done;}set{throw new NotSupportedException();}}
+            public override void Flush(){} public override long Seek(long a,SeekOrigin b){throw new NotSupportedException();}
+            public override void SetLength(long a){throw new NotSupportedException();} public override void Write(byte[] a,int b,int c){throw new NotSupportedException();}
+        }
+        Login Open(string cloud){Login a;if(!clouds.TryGetValue(cloud,out a))throw new Friendly("Reconnectez ce cloud.");return a;}
+        static string FileUrl(Login a,string[] path,string name){return FolderUrl(a.url,path.Concat(new[]{name}).ToArray()).AbsoluteUri.TrimEnd('/');}
+        static void Explain(int code){
+            if(code>=200&&code<300)return;
+            if(code==401)throw new Friendly("Accès refusé. Vérifiez le mot de passe d’application.");
+            if(code==403)throw new Friendly("Le cloud interdit cette action ici.");
+            if(code==404)throw new Friendly("Élément introuvable. Actualisez le dossier.");
+            if(code==405||code==412)throw new Friendly("Un élément porte déjà ce nom.");
+            if(code==409)throw new Friendly("Le dossier de destination n’existe pas.");
+            if(code==413)throw new Friendly("Le cloud refuse un envoi de cette taille.");
+            if(code==423)throw new Friendly("Cet élément est utilisé par quelqu’un. Réessayez plus tard.");
+            if(code==507)throw new Friendly("L’espace du cloud est plein.");
+            throw new Friendly("Le cloud n’a pas pu terminer l’action (erreur "+code+").");
+        }
+        static async Task<HttpResponseMessage> Go(HttpRequestMessage r,System.Threading.CancellationToken stop){
+            try{return await Transfer.SendAsync(r,HttpCompletionOption.ResponseHeadersRead,stop).ConfigureAwait(false);}
+            catch(HttpRequestException){throw new Friendly("Connexion interrompue. Vérifiez le réseau et réessayez.");}
+        }
+        static async Task Do(string method,string url,Login a,System.Threading.CancellationToken stop,Action<HttpRequestMessage> more=null){
+            using(var r=new HttpRequestMessage(new HttpMethod(method),url)){
+                Sign(r,a);if(more!=null)more(r);
+                using(var x=await Go(r,stop).ConfigureAwait(false))Explain((int)x.StatusCode);
+            }
+        }
+        static System.Threading.CancellationToken Limit(){return new System.Threading.CancellationTokenSource(120000).Token;}
+        public Task MakeFolder(string cloud,string[] path,string name){var a=Open(cloud);return Do("MKCOL",FolderUrl(a.url,path.Concat(new[]{name}).ToArray()).AbsoluteUri,a,Limit());}
+        public Task Delete(string cloud,string[] path,string name){var a=Open(cloud);return Do("DELETE",FileUrl(a,path,name),a,Limit());}
+        public Task Move(string cloud,string[] path,string name,string[] toPath,string toName){
+            var a=Open(cloud);string to=FileUrl(a,toPath,toName);
+            return Do("MOVE",FileUrl(a,path,name),a,Limit(),r=>{r.Headers.Add("Destination",to);r.Headers.Add("Overwrite","F");});
+        }
+        public bool HasTrash(string cloud){return Open(cloud).url.IndexOf("/remote.php/dav/files/",StringComparison.Ordinal)>0;}
+        public async Task Upload(string cloud,string[] path,string file,bool replace,Action<int> moved,System.Threading.CancellationToken stop){
+            var a=Open(cloud);string to=FileUrl(a,path,Path.GetFileName(file));
+            using(var input=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read,81920,true)){
+                long size=input.Length;
+                int mark=a.url.IndexOf("/remote.php/dav/files/",StringComparison.Ordinal);
+                if(size<=Chunk||mark<0){
+                    await Put(to,a,input,size,replace,moved,stop).ConfigureAwait(false);return;
+                }
+                // Envoi par morceaux de Nextcloud : le fichier n'apparaît qu'une fois complet.
+                string id=a.url.Substring(mark+22).Split('/')[0],room=a.url.Substring(0,mark)+"/remote.php/dav/uploads/"+id+"/s-view-"+Guid.NewGuid().ToString("N");
+                Action<HttpRequestMessage> target=r=>r.Headers.Add("Destination",to);
+                await Do("MKCOL",room,a,stop,target).ConfigureAwait(false);
+                bool done=false;
+                try{
+                    int n=0;
+                    for(long at=0;at<size;at+=Chunk){
+                        stop.ThrowIfCancellationRequested();n++;
+                        await Put(room+"/"+n.ToString("00000",Inv),a,input,Math.Min(Chunk,size-at),true,moved,stop,to,size).ConfigureAwait(false);
+                    }
+                    await Do("MOVE",room+"/.file",a,stop,r=>{r.Headers.Add("Destination",to);r.Headers.Add("OC-Total-Length",size.ToString(Inv));r.Headers.Add("Overwrite",replace?"T":"F");}).ConfigureAwait(false);
+                    done=true;
+                }finally{if(!done){Do("DELETE",room,a,Limit()).ContinueWith(t=>{var ignored=t.Exception;});}}
+            }
+        }
+        static async Task Put(string url,Login a,Stream s,long size,bool replace,Action<int> moved,System.Threading.CancellationToken stop,string destination=null,long total=0){
+            using(var r=new HttpRequestMessage(HttpMethod.Put,url)){
+                Sign(r,a);
+                r.Content=new StreamContent(new Counted(s,size,moved),81920);r.Content.Headers.ContentLength=size;
+                r.Content.Headers.ContentType=new MediaTypeHeaderValue("application/octet-stream");
+                if(!replace)r.Headers.TryAddWithoutValidation("If-None-Match","*");
+                if(destination!=null){r.Headers.Add("Destination",destination);r.Headers.Add("OC-Total-Length",total.ToString(Inv));}
+                using(var x=await Go(r,stop).ConfigureAwait(false))Explain((int)x.StatusCode);
+            }
+        }
+        public async Task Download(string cloud,string[] path,string name,string file,Action<int> moved,System.Threading.CancellationToken stop){
+            var a=Open(cloud);string part=file+".partiel";bool done=false;
+            using(var r=new HttpRequestMessage(HttpMethod.Get,FileUrl(a,path,name))){
+                Sign(r,a);
+                using(var x=await Go(r,stop).ConfigureAwait(false)){
+                    Explain((int)x.StatusCode);
+                    try{
+                        long got=0;
+                        using(var from=await x.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using(var to=new FileStream(part,FileMode.Create,FileAccess.Write,FileShare.None,81920,true)){
+                            var b=new byte[81920];int n;
+                            while((n=await from.ReadAsync(b,0,b.Length,stop).ConfigureAwait(false))>0){await to.WriteAsync(b,0,n,stop).ConfigureAwait(false);got+=n;moved(n);}
+                        }
+                        if(x.Content.Headers.ContentLength.HasValue&&x.Content.Headers.ContentLength.Value!=got)throw new Friendly("Téléchargement incomplet. Réessayez.");
+                        if(File.Exists(file))File.Delete(file);
+                        File.Move(part,file);done=true;
+                    }finally{if(!done&&File.Exists(part))File.Delete(part);}
+                }
+            }
+        }
+        /// Nom de fichier accepté par Windows, quel que soit celui du cloud.
+        public static string LocalName(string name){
+            var bad=Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*").ToArray();
+            string s=new string(name.Select(c=>bad.Contains(c)?'_':c).ToArray()).TrimEnd('.',' ');
+            if(s==""||Regex.IsMatch(s,@"\A(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(\.|\z)",RegexOptions.IgnoreCase))s="_"+s;
+            return s;
+        }
+        public static string ParseShare(string json){
+            var o=Json.Create().DeserializeObject(json) as Dictionary<string,object>;object v;
+            foreach(string k in new[]{"ocs","data"}){if(o==null||!o.TryGetValue(k,out v))return null;o=v as Dictionary<string,object>;}
+            return o!=null&&o.TryGetValue("url",out v)&&v is string&&((string)v).StartsWith("https://",StringComparison.Ordinal)?(string)v:null;
+        }
+        /// Crée un lien public en lecture seule.
+        public async Task<string> Share(string cloud,string[] path,string name){
+            var a=Open(cloud);int mark=a.url.IndexOf("/remote.php/dav/files/",StringComparison.Ordinal);
+            if(mark<0)throw new Friendly("Le partage par lien demande un Nextcloud.");
+            using(var r=new HttpRequestMessage(HttpMethod.Post,a.url.Substring(0,mark)+"/ocs/v2.php/apps/files_sharing/api/v1/shares?format=json")){
+                Sign(r,a);r.Headers.Add("OCS-APIRequest","true");
+                r.Content=new FormUrlEncodedContent(new Dictionary<string,string>{{"path","/"+String.Join("/",path.Concat(new[]{name}))},{"shareType","3"},{"permissions","1"}});
+                string link=ParseShare(await Read(r,200));
+                if(link==null)throw new Friendly("Le cloud n’a pas créé le lien.");
+                return link;
+            }
+        }
         public sealed class Entry {public string name;public bool folder;public long? modified,size;}
         static long? Number(IEnumerable<XElement> props,string key) {
             var p=props.FirstOrDefault(x=>x.Name==D+key);
@@ -200,7 +322,7 @@ namespace SView {
             return new {used=used,free=free,entries=files.OrderByDescending(v=>v.modified).ToArray()};
         }
     }
-    public sealed class SiteState {public bool ok;public string text="",detail="";}
+    public sealed class SiteState {public bool ok;public string text="",detail="";public long ms;public int? days;}
     /// Ouverture simple de la page publique, sans identifiant ni cookie.
     public static class Sites {
         public static string Address(string text){
@@ -213,7 +335,7 @@ namespace SView {
             return u.AbsoluteUri;
         }
         public static SiteState Describe(int code,long ms,int? days,string failure){
-            var s=new SiteState();
+            var s=new SiteState{ms=ms,days=days};
             bool reached=code>=200&&code<400||code==401||code==403;
             string cert=days.HasValue?" · certificat valable "+days+" jour"+(days>1?"s":""):"";
             if(!reached){s.text=failure??"Problème (erreur "+code+")";s.detail=s.text;}

@@ -1,10 +1,10 @@
 # Historique de S-view
 
-## [0.4.0](docs/versions/0.4.0.md)
+## [1.0.0](docs/versions/1.0.0.md)
 
-- Page Paramètres pour LWS, les clouds et les serveurs, avec test des connexions.
-- Connexion Nextcloud à partir de l’adresse du site, plusieurs clouds, mots de passe dans le coffre de Windows.
-- État des sites et des certificats dans le tableau, avec ouverture directe.
+- Nouvelle interface à pages, thèmes clair et sombre.
+- Terminal SSH intégré, gestion des fichiers cloud, courbes des serveurs et des sites.
+- Alertes, page Paramètres et mots de passe dans le coffre de Windows.
 
 ## [0.3.0](docs/versions/0.3.0.md)
 

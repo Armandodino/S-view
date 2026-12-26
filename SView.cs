@@ -16,9 +16,11 @@ using System.Diagnostics;
 
 [assembly: AssemblyTitle("S-view")]
 [assembly: AssemblyProduct("S-view")]
-[assembly: AssemblyDescription("Serveurs, domaines et sauvegardes — Édition Windows")]
-[assembly: AssemblyVersion("0.4.0.0")]
-[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyDescription("Serveurs, clouds, sites et abonnements dans une seule application")]
+[assembly: AssemblyCompany("Armando ANZAN")]
+[assembly: AssemblyCopyright("© 2026 Armando ANZAN")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace SView {
   public sealed class Friendly : Exception { public Friendly(string message):base(message){} }
@@ -31,7 +33,7 @@ namespace SView {
   }
 
   public class Record {
-    public string id=Guid.NewGuid().ToString(), name="",type="vps",plan="",date="",mode="unknown",host="",user="",source="manual",provider="",files="",web="";
+    public string id=Guid.NewGuid().ToString(), name="",type="vps",plan="",date="",mode="unknown",host="",user="",source="manual",provider="",files="",web="",shell="",key="";
     public int port=22;
     [ScriptIgnore] public DateTime? Due {
       get { DateTime d;return DateTime.TryParseExact(date,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out d)?(DateTime?)d:null; }
@@ -49,12 +51,13 @@ namespace SView {
         if(date.Length!=0&&Due==null)throw new Friendly("Date non valide.");
         Guid g;
         if(!Guid.TryParse(id,out g))id=Guid.NewGuid().ToString();
+        shell=(shell??"").Trim();key=type=="vps"?Ssh.KeyFile(key):"";if(type!="vps")shell="";
         if(type!="vps"){host="";port=22;if(type!="cloud")user="";}
-        else if(host!=""||user!="")Ssh.Validate(Access());
+        else if(host!=""||user!=""){Ssh.Validate(Access());if(shell!="")Ssh.Validate(new Target{host=host,port=port,user=shell});}
     }
   }
   public class Preferences {
-    public bool sites=true,servers=false;
+    public bool sites=true,servers=true,notify=true;public string theme="auto";
     public static Preferences Load(string path){
       try{return Json.Create().Deserialize<Preferences>(File.ReadAllText(Path.Combine(path,"reglages.json"),Encoding.UTF8))??new Preferences();}
       catch(Exception e){if(e is IOException||e is UnauthorizedAccessException||e is ArgumentException||e is InvalidOperationException)return new Preferences();throw;}
@@ -76,7 +79,7 @@ namespace SView {
         foreach(var r in d.records){r.Validate();if(import)r.source="manual";}
         return d.records;
     }
-    public string ToJson(){return Json.Create().Serialize(new{version=1,demo=false,records=Rows.Select(r=>new{r.id,r.name,r.type,r.plan,r.date,r.mode,r.user,r.host,r.port,r.source,r.provider,r.files,r.web})});}
+    public string ToJson(){return Json.Create().Serialize(new{version=1,demo=false,records=Rows.Select(r=>new{r.id,r.name,r.type,r.plan,r.date,r.mode,r.user,r.host,r.port,r.source,r.provider,r.files,r.web,r.shell,r.key})});}
     public void Save(List<Record> next){
         if(next.Count>5000)throw new Friendly("Maximum de 5 000 fiches.");
         var old=Rows;
@@ -112,7 +115,7 @@ public sealed class SearchBox : TextBox {
       base.WndProc(ref m);
       if((m.Msg==15||m.Msg==792)&&TextLength==0&&!Focused){
         using(var g=m.Msg==792&&m.WParam!=IntPtr.Zero?Graphics.FromHdc(m.WParam):CreateGraphics()){
-          TextRenderer.DrawText(g,"Rechercher un service",Font,new Rectangle(3,0,ClientSize.Width-4,ClientSize.Height),Color.FromArgb(196,196,196),
+          TextRenderer.DrawText(g,"Rechercher un service",Font,new Rectangle(3,0,ClientSize.Width-4,ClientSize.Height),UI.Soft,
             TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
         }
       }
@@ -121,14 +124,57 @@ public sealed class SearchBox : TextBox {
     protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
   }
   public static class UI {
-    public static Color Bg=Color.FromArgb(31,31,31), Panel=Color.FromArgb(44,44,44),Line=Color.FromArgb(63,63,63),Soft=Color.FromArgb(188,188,188),Ink=Color.FromArgb(243,243,243),Alert=Color.FromArgb(240,187,116);
+    // Toutes les valeurs d'un même thème sont distinctes : elles servent aussi à recolorer les contrôles ouverts.
+    public static Color Bg,Panel,Line,Soft,Ink,Alert,Btn,BtnLine,BtnHover,PrimaryHover,Head,Hover,Select,Side,Accent,Good,Term,Blue,OnAccent;
+    public static bool IsLight;
+    static Color C(int v){return Color.FromArgb(255,v>>16&255,v>>8&255,v&255);}
+    static UI(){Palette(false);}
+    static void Palette(bool light){
+      IsLight=light;
+      int[] v=light?new[]{0xf7f7f8,0xffffff,0xe3e3e7,0x5c5c66,0x18181b,0xa35200,0xfefefe,0xd3d3d9,0xf0f0f3,0x33333a,0xf1f1f4,0xf6f6f9,0xdcefe6,0xfbfbfc,0x0a6b4b,0x0b7a56,0xfdfdfd,0x1f66b0,0xfffffe}
+                 :new[]{0x1f1f1f,0x2c2c2c,0x3f3f3f,0xbcbcbc,0xf3f3f3,0xf0bb74,0x353535,0x484848,0x464646,0xffffff,0x323232,0x373737,0x34493f,0x181818,0x5fc79b,0xa1d3ac,0x1a1a1a,0x89cbe3,0x101010};
+      Bg=C(v[0]);Panel=C(v[1]);Line=C(v[2]);Soft=C(v[3]);Ink=C(v[4]);Alert=C(v[5]);Btn=C(v[6]);BtnLine=C(v[7]);BtnHover=C(v[8]);PrimaryHover=C(v[9]);
+      Head=C(v[10]);Hover=C(v[11]);Select=C(v[12]);Side=C(v[13]);Accent=C(v[14]);Good=C(v[15]);Term=C(v[16]);Blue=C(v[17]);OnAccent=C(v[18]);
+    }
+    static Color[] All(){return new[]{Bg,Panel,Line,Soft,Ink,Alert,Btn,BtnLine,BtnHover,PrimaryHover,Head,Hover,Select,Side,Accent,Good,Term,Blue,OnAccent};}
+    public static bool WindowsLight(){
+      try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",0)??0)!=0;}
+      catch(Exception e){if(e is System.Security.SecurityException||e is IOException||e is FormatException||e is InvalidCastException)return false;throw;}
+    }
+    public static bool Wanted(string theme){return theme=="light"||theme!="dark"&&WindowsLight();}
+    /// Change de thème et recolore les fenêtres ouvertes. Renvoie faux si rien ne change.
+    public static bool Apply(bool light){
+      if(light==IsLight)return false;
+      var before=All();Palette(light);var after=All();
+      var map=new Dictionary<int,Color>();for(int i=0;i<before.Length;i++)map[before[i].ToArgb()]=after[i];
+      foreach(Form f in Application.OpenForms.Cast<Form>().ToArray()){Recolor(f,map);TitleBar(f);f.Invalidate(true);}
+      return true;
+    }
+    static Color Map(Color c,Dictionary<int,Color> map){Color n;return map.TryGetValue(c.ToArgb(),out n)?n:c;}
+    static void Recolor(DataGridViewCellStyle s,Dictionary<int,Color> map){
+      if(!s.BackColor.IsEmpty)s.BackColor=Map(s.BackColor,map);if(!s.ForeColor.IsEmpty)s.ForeColor=Map(s.ForeColor,map);
+      if(!s.SelectionBackColor.IsEmpty)s.SelectionBackColor=Map(s.SelectionBackColor,map);if(!s.SelectionForeColor.IsEmpty)s.SelectionForeColor=Map(s.SelectionForeColor,map);
+    }
+    static void Recolor(Control c,Dictionary<int,Color> map){
+      Color back=Map(c.BackColor,map),ink=Map(c.ForeColor,map);
+      foreach(Control x in c.Controls)Recolor(x,map);
+      if(!(c is ScrollBar)){c.BackColor=back;c.ForeColor=ink;}
+      var b=c as Button;
+      if(b!=null){b.FlatAppearance.BorderColor=Map(b.FlatAppearance.BorderColor,map);b.FlatAppearance.MouseOverBackColor=Map(b.FlatAppearance.MouseOverBackColor,map);}
+      var g=c as DataGridView;
+      if(g!=null){
+        g.BackgroundColor=Map(g.BackgroundColor,map);g.GridColor=Map(g.GridColor,map);Recolor(g.ColumnHeadersDefaultCellStyle,map);Recolor(g.DefaultCellStyle,map);
+        foreach(DataGridViewRow r in g.Rows){if(r.HasDefaultCellStyle)Recolor(r.DefaultCellStyle,map);foreach(DataGridViewCell x in r.Cells)if(x.HasStyle)Recolor(x.Style,map);}
+      }
+    }
+    static void TitleBar(Form w){if(!w.IsHandleCreated)return;int mode=IsLight?0:1;DwmSetWindowAttribute(w.Handle,20,ref mode,4);}
     public static Font Font(float points,bool bold=false,float zoom=1){return new Font(bold?"Segoe UI Semibold":"Segoe UI",(points*4f/3f)*zoom,FontStyle.Regular,GraphicsUnit.Pixel);}
     [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int key,ref int value,int size);
     public static void Window(Form w,string title,int width,int height){
       w.Text=title;w.StartPosition=FormStartPosition.CenterParent;
       w.Font=Font(10);w.BackColor=Bg;w.ForeColor=Ink;w.ClientSize=new Size(width,height);
       w.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-      w.HandleCreated+=delegate{int mode=1;DwmSetWindowAttribute(w.Handle,20,ref mode,4);};
+      w.HandleCreated+=delegate{TitleBar(w);};
     }
     public static Label Label(Control p,string text,int x,int y,int width,int height,float size,bool bold){
       var label=new Label {Text=text,Location=new Point(x,y),Size=new Size(width,height),Font=Font(size,bold),ForeColor=bold?Ink:Soft,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,UseMnemonic=false};
@@ -136,9 +182,9 @@ public sealed class SearchBox : TextBox {
     }
     public static Button Button(Control p,string text,int x,int y,int width,Action action,bool primary=false){
       var b=new Button{Text=text,FlatStyle=FlatStyle.Flat,Location=new Point(x,y),Size=new Size(width,36),Font=Font(9.8f,true),
-        BackColor=primary?Ink:Color.FromArgb(53,53,53),ForeColor=primary?Bg:Ink,Cursor=Cursors.Hand,UseMnemonic=false};
-      b.FlatAppearance.BorderColor=primary?Ink:Color.FromArgb(72,72,72);
-      b.FlatAppearance.MouseOverBackColor=primary?Color.White:Color.FromArgb(70,70,70);
+        BackColor=primary?Accent:Btn,ForeColor=primary?OnAccent:Ink,Cursor=Cursors.Hand,UseMnemonic=false};
+      b.FlatAppearance.BorderColor=primary?Accent:BtnLine;
+      b.FlatAppearance.MouseOverBackColor=primary?Good:BtnHover;
       b.Click+=delegate{try{action();}catch(Exception ex){Error(p,ex);}};
       p.Controls.Add(b);return b;
     }
@@ -154,7 +200,7 @@ public sealed class SearchBox : TextBox {
       c.DrawMode=DrawMode.OwnerDrawFixed;
       c.DrawItem+=delegate(object sender,DrawItemEventArgs e){
         if(e.Index<0)return;
-        using(var bg=new SolidBrush((e.State&DrawItemState.Selected)!=0?Color.FromArgb(63,63,63):Panel))e.Graphics.FillRectangle(bg,e.Bounds);
+        using(var bg=new SolidBrush((e.State&DrawItemState.Selected)!=0?UI.Select:Panel))e.Graphics.FillRectangle(bg,e.Bounds);
         var r=e.Bounds;r.X+=4;r.Width-=6;
         TextRenderer.DrawText(e.Graphics,(string)c.Items[e.Index],c.Font,r,Ink,TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
       };
@@ -169,15 +215,15 @@ public sealed class SearchBox : TextBox {
       w.CancelButton=Button(w,"Annuler",244,h-59,103,w.Close);return w;
     }
     public static DataGridView Table(Control p,int x,int y,int width,int height,string[] fields,int[] widths){
-      var v=new DataGridView{Location=new Point(x,y),Size=new Size(width,height),ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
+      var v=new DataGridView{Location=new Point(x,y),Size=new Size(width,height),ScrollBars=ScrollBars.Vertical,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
         AllowUserToResizeColumns=false,BackgroundColor=Panel,BorderStyle=BorderStyle.None,GridColor=Line,RowHeadersVisible=false,MultiSelect=false,
         CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,
         SelectionMode=DataGridViewSelectionMode.FullRowSelect,EnableHeadersVisualStyles=false,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
         ColumnHeadersHeight=41,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,Cursor=Cursors.Hand};
       v.RowTemplate.Height=46;
-      v.ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle{BackColor=Color.FromArgb(50,50,50),SelectionBackColor=Color.FromArgb(50,50,50),Alignment=DataGridViewContentAlignment.MiddleLeft,
+      v.ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle{BackColor=Head,SelectionBackColor=Head,Alignment=DataGridViewContentAlignment.MiddleLeft,
         ForeColor=Soft,Font=Font(9.4f,true),Padding=new Padding(11,0,0,0),WrapMode=DataGridViewTriState.False};
-      v.DefaultCellStyle=new DataGridViewCellStyle{BackColor=Panel,SelectionBackColor=Color.FromArgb(62,62,62),Padding=new Padding(9,0,3,0),ForeColor=Ink,SelectionForeColor=Color.White,Font=Font(10)};
+      v.DefaultCellStyle=new DataGridViewCellStyle{BackColor=Panel,SelectionBackColor=UI.Select,Padding=new Padding(9,0,3,0),ForeColor=Ink,SelectionForeColor=Ink,Font=Font(10)};
       for(int i=0;i<fields.Length;i++)v.Columns.Add(new DataGridViewTextBoxColumn{HeaderText=fields[i],FillWeight=widths[i],SortMode=DataGridViewColumnSortMode.NotSortable});
       v.CellPainting+=delegate(object o,DataGridViewCellPaintingEventArgs e){
         if(e.RowIndex<0||e.ColumnIndex<0)return;
@@ -188,12 +234,14 @@ public sealed class SearchBox : TextBox {
         TextRenderer.DrawText(e.Graphics,Convert.ToString(e.FormattedValue),v.Font,rect,selected?UI.Ink:e.CellStyle.ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
         e.Handled=true;
       };
-      v.CellMouseEnter+=delegate(object o,DataGridViewCellEventArgs a){if(a.RowIndex>=0)v.Rows[a.RowIndex].DefaultCellStyle.BackColor=Color.FromArgb(55,55,55);};
+      v.CellMouseEnter+=delegate(object o,DataGridViewCellEventArgs a){if(a.RowIndex>=0)v.Rows[a.RowIndex].DefaultCellStyle.BackColor=UI.Hover;};
       v.CellMouseLeave+=delegate(object o,DataGridViewCellEventArgs a){if(a.RowIndex>=0&&a.RowIndex<v.RowCount)v.Rows[a.RowIndex].DefaultCellStyle.BackColor=Panel;};
       p.Controls.Add(v);return v;
     }
   }
-  public sealed class Metrics {public int ram,disk,cpu;public long rx,tx,errors,received,sent,lost;public double stamp;public string[] files=new string[0];public long uptime;public double load;}
+  public sealed class Metrics {public int ram,disk,cpu;public long rx,tx,errors,received,sent,lost;public double stamp;public string[] files=new string[0],failed=new string[0];public int cores;public List<Disk> disks=new List<Disk>();public List<Process1> processes=new List<Process1>();public long uptime;public double load;}
+  public sealed class Disk {public int percent;public long used,total;public string path;}
+  public sealed class Process1 {public string cpu,ram,name;}
   public sealed class Hosting {public string domain,package,date_expiration;}
   public sealed class Folder {public long? used,free;public List<Sessions.Entry> entries;}
 }

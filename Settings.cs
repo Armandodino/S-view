@@ -11,6 +11,36 @@ namespace SView {
   public partial class MainWindow {
     readonly Dictionary<string,string> details=new Dictionary<string,string>();
     readonly HashSet<string> alerts=new HashSet<string>();
+    readonly Dictionary<string,SiteState> siteStates=new Dictionary<string,SiteState>();
+    readonly Dictionary<string,long[]> spaces=new Dictionary<string,long[]>();
+    Dictionary<string,List<SitePoint>> siteHistory=new Dictionary<string,List<SitePoint>>();
+    string HistoryFile{get{return System.IO.Path.Combine(folder,"historique-sites.json");}}
+    void LoadHistory(){
+      try{if(System.IO.File.Exists(HistoryFile))siteHistory=Json.Create().Deserialize<Dictionary<string,List<SitePoint>>>(System.IO.File.ReadAllText(HistoryFile))??siteHistory;}
+      catch(Exception e){if(!(e is System.IO.IOException||e is UnauthorizedAccessException||e is ArgumentException||e is InvalidOperationException))throw;}
+    }
+    void SaveHistory(){
+      foreach(string id in siteHistory.Keys.Where(k=>!inventory.Rows.Any(r=>r.id==k)).ToArray())siteHistory.Remove(id);
+      try{System.IO.File.WriteAllText(HistoryFile,Json.Create().Serialize(siteHistory));}catch(System.IO.IOException){}catch(UnauthorizedAccessException){}
+    }
+    // Ce dont les pages ont besoin.
+    public List<Record> Records{get{return inventory.Rows;}}
+    public Sessions Cloud{get{return sessions;}}
+    public bool IsAlert(Record r){return alerts.Contains(r.id);}
+    public string State(Record r){string s;return measures.TryGetValue(r.id,out s)?s:null;}
+    public string Detail(Record r){string s;return details.TryGetValue(r.id,out s)?s:State(r)??"";}
+    public SiteState SiteOf(string id){SiteState s;return siteStates.TryGetValue(id,out s)?s:null;}
+    public List<SitePoint> HistoryOf(string id){List<SitePoint> s;return siteHistory.TryGetValue(id,out s)?s:null;}
+    public bool Space(out long used,out long free){used=spaces.Values.Sum(v=>v[0]);free=spaces.Values.Sum(v=>v[1]);return spaces.Count>0;}
+    public bool CanOpen(Record r){return sessions.Has(r.id)||CloudLogin(r)!=null;}
+    public void OpenTerminal(Record r){Go("Terminal");terminal.Start(r);}
+    public Preferences Prefs{get{return prefs;}}
+    public void SavePrefs(){watching=prefs.servers;prefs.Save(folder);}
+    /// Prévient une seule fois quand un service passe de bon à mauvais.
+    void Flag(Record r,bool good){
+      if(good){alerts.Remove(r.id);return;}
+      if(alerts.Add(r.id)&&prefs.notify)Notify(r.name,Detail(r));
+    }
     Preferences prefs;
     string folder;
     bool probing;
@@ -21,13 +51,13 @@ namespace SView {
       var c=new CheckBox{Text=text,Checked=value,Location=new Point(x,y),Size=new Size(width,28),Font=UI.Font(10),ForeColor=UI.Ink,UseMnemonic=false};
       p.Controls.Add(c);return c;
     }
-    static void OpenSite(string url){
+    public static void OpenSite(string url){
       string safe=Sites.Address(url);
       if(safe!="")Process.Start(new ProcessStartInfo(safe){UseShellExecute=true});
     }
     static string Reason(Exception e){return e is Friendly?e.Message:"Opération impossible. Vérifiez la connexion et réessayez.";}
 
-    async Task CheckSites(){
+    public async Task CheckSites(){
       if(probing)return;
       probing=true;lastSites=DateTime.UtcNow;
       try{
@@ -37,9 +67,13 @@ namespace SView {
         for(int i=0;i<list.Length;i++){
           if(!inventory.Rows.Contains(list[i]))continue;
           measures[list[i].id]=results[i].text;details[list[i].id]=results[i].detail;
-          if(results[i].ok)alerts.Remove(list[i].id);else alerts.Add(list[i].id);
+          siteStates[list[i].id]=results[i];
+          List<SitePoint> h;if(!siteHistory.TryGetValue(list[i].id,out h))siteHistory[list[i].id]=h=new List<SitePoint>();
+          h.Add(new SitePoint{at=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),ms=results[i].ms,ok=results[i].ok||results[i].text.StartsWith("Certificat :",StringComparison.Ordinal)});
+          if(h.Count>2016)h.RemoveRange(0,h.Count-2016);
+          Flag(list[i],results[i].ok);
         }
-        RefreshRows();
+        SaveHistory();RefreshRows();if(page is SitesPage)page.Arrive();
         int bad=results.Count(x=>!x.ok);
         if(list.Length>0)footer.Text="Sites vérifiés à "+DateTime.Now.ToString("HH:mm")+"    ·    "+(list.Length-bad)+" en ligne"+(bad>0?"    ·    "+bad+" à vérifier":"");
       }catch(Exception e){if(!IsDisposed)footer.Text=Reason(e);}
@@ -54,6 +88,11 @@ namespace SView {
         if(IsDisposed)return;
         var saved=Vault.Read("lws",LwsAddress);
         if(saved!=null)await SyncLws(saved,false);
+        foreach(var r in inventory.Rows.Where(x=>x.type=="cloud"&&!sessions.Has(x.id)).ToArray()){
+          if(IsDisposed)return;
+          if(CloudLogin(r)!=null)try{await ReadFolder(r,new string[0]);}catch(Friendly e){measures[r.id]=e.Message;}
+        }
+        if(!IsDisposed)RefreshRows();
       }catch(Exception e){if(!IsDisposed)footer.Text=Reason(e);}
     }
 
@@ -63,13 +102,15 @@ namespace SView {
       if(a==null||r.user=="")return null;
       a.url=Sessions.CloudFolder(r.web,r.user);return a;
     }
-    async Task<Folder> ReadFolder(Record r,string[] path){
+    public async Task<Folder> ReadFolder(Record r,string[] path){
       Login a=sessions.Has(r.id)?null:CloudLogin(r);
       if(a==null&&!sessions.Has(r.id))throw new Friendly("Indiquez d’abord le mot de passe d’application de ce cloud.");
-      return ConvertData<Folder>(await sessions.Dav(r.id,a,path));
+      var f=ConvertData<Folder>(await sessions.Dav(r.id,a,path));
+      if(path.Length==0&&f.used.HasValue)spaces[r.id]=new[]{f.used.Value,f.free??0};
+      return f;
     }
-    void ConnectCloud(Record r,bool open=true){
-      Folder first=null;Record saved=null;
+    public bool ConnectCloud(Record r){
+      Record saved=null;
       using(var d=UI.Popup(r==null?"Ajouter un cloud":"Connecter le cloud",520)){
         var state=UI.Label(d,"Collez l’adresse de votre Nextcloud, telle que vous l’ouvrez dans le navigateur.",24,56,460,44,10,false);
         UI.Label(d,"Nom",24,104,460,22,10,false);var name=UI.Input(d,r==null?"Nextcloud":r.name,24,128,461);
@@ -102,35 +143,16 @@ namespace SView {
             inventory.Write(v,r);
             key.Clear();
             if(keep.Checked)Vault.Write(v.id,a);else Vault.Delete(v.id);
-            first=f;saved=v;d.Close();
+            if(f.used.HasValue)spaces[v.id]=new[]{f.used.Value,f.free??0};
+            saved=v;d.Close();
           }catch(Exception e){if(!d.IsDisposed){state.ForeColor=UI.Alert;state.Text=Reason(e);go.Enabled=true;}}
         },true);
         d.AcceptButton=go;
         d.Shown+=delegate{if(addr.Text=="")addr.Focus();else if(user.Text=="")user.Focus();else key.Focus();};
         d.ShowDialog(Front());
       }
-      if(saved==null||IsDisposed)return;
-      RefreshRows();footer.Text="Cloud connecté. Consultation uniquement.";
-      if(open)Browse(saved,first);
-    }
-    void OpenCloud(Record r){
-      if(sessions.Has(r.id)||CloudLogin(r)!=null)Browse(r);else ConnectCloud(r);
-    }
-    void CloudPanel(){
-      var list=inventory.Rows.Where(r=>r.type=="cloud").ToList();
-      if(list.Count==0){ConnectCloud(null);return;}
-      if(list.Count==1){OpenCloud(list[0]);return;}
-      Record chosen=null;
-      using(var d=UI.Popup("Choisir un cloud",330)){
-        var box=new ListBox{HorizontalScrollbar=true,Left=24,Top=70,Width=461,Height=170,BackColor=UI.Panel,ForeColor=UI.Ink,BorderStyle=BorderStyle.FixedSingle,Font=UI.Font(10)};
-        foreach(var r in list)box.Items.Add(r.name);
-        box.SelectedIndex=0;d.Controls.Add(box);
-        Action pick=delegate{if(box.SelectedIndex>=0){chosen=list[box.SelectedIndex];d.Close();}};
-        d.AcceptButton=UI.Button(d,"Ouvrir",357,271,128,pick,true);
-        box.DoubleClick+=delegate{pick();};
-        d.ShowDialog(this);
-      }
-      if(chosen!=null)OpenCloud(chosen);
+      if(saved==null||IsDisposed)return false;
+      RefreshRows();footer.Text="Cloud connecté.";return true;
     }
     void ConnectLws(){
       using(var d=UI.Popup("Connecter LWS",426)){
@@ -160,82 +182,90 @@ namespace SView {
         d.AcceptButton=go;d.ShowDialog(Front());
       }
     }
-    void ShowSettings(){
-      using(var d=new ScaledForm()){
-        UI.Window(d,"Paramètres — S-view",680,560);
-        d.FormBorderStyle=FormBorderStyle.FixedDialog;d.MaximizeBox=false;d.MinimizeBox=false;d.ShowInTaskbar=false;
-        UI.Label(d,"Paramètres",24,15,400,37,15,true);
-        UI.Label(d,"Vos connexions. Double-cliquez sur une ligne pour la modifier.",24,54,630,26,10,false);
-        var table=UI.Table(d,24,88,632,236,new[]{"Connexion","Type","État"},new[]{40,22,38});
-        Action fill=delegate{
-          int at=table.CurrentRow==null?0:table.CurrentRow.Index;
-          table.Rows.Clear();
-          table.Rows.Add("Compte LWS","Hébergeur",hasLws?"Connecté":Vault.Read("lws",LwsAddress)!=null?"Mémorisé":"À configurer");
-          foreach(var r in inventory.Rows.Where(x=>x.type=="vps"||x.type=="cloud").OrderBy(x=>x.type).ThenBy(x=>x.name)){
-            string s;
-            if(r.type=="cloud")s=sessions.Has(r.id)?"Connecté":CloudLogin(r)!=null?"Mémorisé":"À configurer";
-            else if(r.host=="")s="À configurer";
-            else if(!measures.TryGetValue(r.id,out s))s="Non testé";
-            table.Rows[table.Rows.Add(r.name,r.type=="cloud"?"Cloud":"Serveur",s)].Tag=r;
-          }
-          if(at<table.RowCount)table.CurrentCell=table.Rows[at].Cells[0];
-        };
-        fill();
-        var note=UI.Label(d,"Les mots de passe mémorisés sont dans le coffre de Windows, jamais dans le registre.",24,374,632,40,10,false);
-        Func<Record> current=()=>table.CurrentRow==null?null:(Record)table.CurrentRow.Tag;
-        Action configure=delegate{
-          if(table.CurrentRow==null)return;
-          var r=current();
-          if(r==null)ConnectLws();else if(r.type=="cloud")ConnectCloud(r,false);else Edit(r);
-          fill();
-        };
-        table.CellDoubleClick+=delegate(object o,DataGridViewCellEventArgs e){if(e.RowIndex>=0)try{configure();}catch(Exception ex){UI.Error(d,ex);}};
-        UI.Button(d,"Modifier",24,334,96,configure);
-        Button test=null;
-        test=UI.Button(d,"Tester",130,334,86,async delegate{
-          if(table.CurrentRow==null)return;
-          var r=current();test.Enabled=false;note.ForeColor=UI.Soft;note.Text="Test en cours…";
-          string result;bool good=true;
-          try{
-            if(r==null){
-              var a=Vault.Read("lws",LwsAddress);
-              if(a==null&&!hasLws)throw new Friendly("Configurez d’abord le compte LWS.");
-              string problem=await SyncLws(a,false);if(problem!=null)throw new Friendly(problem);
-              result="Compte LWS : connexion réussie.";
-            }else if(r.type=="cloud"){
-              var f=await ReadFolder(r,new string[0]);
-              result=r.name+" : connexion réussie, "+f.entries.Count+" élément(s), "+SizeOf(f.used)+" utilisés.";
-            }else{
-              if(r.host=="")throw new Friendly("Renseignez l’adresse et l’utilisateur de ce serveur.");
-              if(checking)throw new Friendly("Un contrôle est déjà en cours. Réessayez dans un instant.");
-              await Scan(r);
-              good=!alerts.Contains(r.id);result=r.name+" : "+(measures.ContainsKey(r.id)?measures[r.id]:"aucun relevé");
-            }
-          }catch(Exception e){good=false;result=Reason(e);}
-          if(d.IsDisposed)return;
-          note.ForeColor=good?UI.Ink:UI.Alert;note.Text=result;test.Enabled=true;fill();
-        });
-        UI.Button(d,"Oublier l’accès",226,334,132,delegate{
-          if(table.CurrentRow==null)return;
-          var r=current();
-          if(r!=null&&r.type=="vps"){note.ForeColor=UI.Soft;note.Text="Ce serveur utilise une clé SSH. S-view n’enregistre aucun mot de passe pour lui.";return;}
-          string key=r==null?"lws":r.id;
-          Vault.Delete(key);sessions.Disconnect(key);if(r==null)hasLws=false;
-          note.ForeColor=UI.Soft;note.Text="Accès oublié sur cet ordinateur. La fiche est conservée.";fill();
-        });
-        UI.Button(d,"+  Cloud",438,334,98,delegate{ConnectCloud(null,false);fill();});
-        UI.Button(d,"+  Serveur",546,334,110,delegate{Edit(null);fill();});
-        var sites=Check(d,"Vérifier les sites à l’ouverture, puis toutes les 5 minutes",prefs.sites,24,424,520);
-        var servers=Check(d,"Contrôler les serveurs à l’ouverture, puis toutes les 60 secondes",prefs.servers,24,456,560);
-        d.Describe(sites,"Ouvre la page publique de chaque fiche avec une adresse. Aucun identifiant n’est envoyé.");
-        d.Describe(servers,"Relevé SSH en lecture seule avec votre clé.");
-        Action apply=delegate{prefs.sites=sites.Checked;prefs.servers=servers.Checked;watching=servers.Checked;prefs.Save(folder);};
-        sites.CheckedChanged+=delegate{try{apply();}catch(Exception e){UI.Error(d,e);}};
-        servers.CheckedChanged+=delegate{try{apply();}catch(Exception e){UI.Error(d,e);}};
-        d.CancelButton=UI.Button(d,"Fermer",546,506,110,d.Close,true);
-        d.ShowDialog(this);
+  }
+  public sealed class SubscriptionsPage : Page {
+    public SubscriptionsPage(MainWindow w,Action<Page> build):base(w,"Abonnements","Échéances de vos serveurs, domaines, clouds et autres contrats."){build(this);}
+    public override void Arrange(int w,int h){W.ArrangeSubscriptions(w,h);}
+  }
+  public partial class MainWindow {
+    public sealed class SettingsPage : Page {
+      readonly DataGridView table;readonly Label note,look,auto,about,credits;readonly ComboBox theme;readonly CheckBox sites,servers,notify;readonly Button[] left;readonly Button addCloud,addServer,site;bool filling;
+      public SettingsPage(MainWindow w):base(w,"Paramètres","Connexions, apparence et contrôles automatiques."){
+        table=Table(this,new[]{"Connexion","Type","État"},new[]{40,20,40},new[]{140,90,140});
+        note=UI.Label(this,"Les mots de passe mémorisés sont dans le coffre de Windows, jamais dans le registre.",28,0,632,26,10,false);
+        table.CellDoubleClick+=delegate(object o,DataGridViewCellEventArgs e){if(e.RowIndex>=0)try{Configure();}catch(Exception x){UI.Error(this,x);}};
+        left=new[]{UI.Button(this,"Modifier",0,0,96,Configure),UI.Button(this,"Tester",0,0,86,()=>Run(Test)),UI.Button(this,"Oublier l’accès",0,0,132,Forget)};
+        addCloud=UI.Button(this,"+  Cloud",0,0,98,()=>{W.ConnectCloud(null);Arrive();});
+        addServer=UI.Button(this,"+  Serveur",0,0,110,()=>{W.Edit(null);Arrive();});
+        look=UI.Label(this,"Apparence",0,0,300,28,12,true);
+        theme=UI.Combo(this,new[]{"Comme Windows","Thème clair","Thème sombre"},0,0,0,220);
+        theme.SelectedIndexChanged+=delegate{if(filling)return;W.SetTheme(new[]{"auto","light","dark"}[theme.SelectedIndex]);Save();};
+        auto=UI.Label(this,"Contrôles automatiques",0,0,300,28,12,true);
+        sites=Check(this,"Vérifier les sites toutes les 5 minutes",true,0,0,420);
+        servers=Check(this,"Contrôler les serveurs toutes les 60 secondes",true,0,0,420);
+        notify=Check(this,"Me prévenir quand un service tombe en panne",true,0,0,420);
+        W.Describe(sites,"Ouvre la page publique de chaque fiche avec une adresse. Aucun identifiant n’est envoyé.");
+        W.Describe(servers,"Relevé SSH en lecture seule avec votre clé.");
+        EventHandler change=delegate{if(!filling)Save();};sites.CheckedChanged+=change;servers.CheckedChanged+=change;notify.CheckedChanged+=change;
+        about=UI.Label(this,"À propos",0,0,300,28,12,true);
+        credits=UI.Label(this,"S-view "+MainWindow.Current.ToString(3)+"\nConçu et développé par Armando ANZAN\n© 2026 Armando ANZAN",0,0,420,66,10,false);
+        site=UI.Button(this,"Page du projet",0,0,136,()=>MainWindow.OpenSite("https://github.com/"+UpdateManager.Source));
       }
-      RefreshRows();
+      public override void Arrange(int w,int h){
+        int th=Math.Max(130,h-88-46-34-226);
+        Put(table,28,88,w-56,th);int y=88+th+10,x=28;
+        foreach(var b in left){int bw=b==left[0]?96:b==left[1]?86:132;Put(b,x,y,bw,36);x+=bw+10;}
+        Put(addServer,w-28-110,y,110,36);Put(addCloud,w-28-110-108,y,98,36);
+        y+=42;Put(note,28,y,w-56,28);y+=36;
+        int half=(w-56-24)/2,r=28+half+24;
+        Put(auto,28,y,half,28);Put(sites,28,y+32,half,28);Put(servers,28,y+62,half,28);Put(notify,28,y+92,half,28);
+        Put(look,r,y,half,28);Put(theme,r,y+34,220,30);
+        Put(about,r,y+74,half-140,28);Put(credits,r,y+104,half,66);Put(site,r+half-136,y+67,136,34);
+      }
+      void Save(){var p=W.Prefs;p.sites=sites.Checked;p.servers=servers.Checked;p.notify=notify.Checked;p.theme=new[]{"auto","light","dark"}[theme.SelectedIndex];W.SavePrefs();}
+      public override void Arrive(){
+        filling=true;var p=W.Prefs;sites.Checked=p.sites;servers.Checked=p.servers;notify.Checked=p.notify;theme.SelectedIndex=p.theme=="light"?1:p.theme=="dark"?2:0;filling=false;
+        int at=table.CurrentRow==null?0:table.CurrentRow.Index;table.Rows.Clear();
+        table.Rows.Add("Compte LWS","Hébergeur",W.hasLws?"Connecté":Vault.Read("lws",LwsAddress)!=null?"Mémorisé":"À configurer");
+        foreach(var r in W.Records.Where(x=>x.type=="vps"||x.type=="cloud").OrderBy(x=>x.type).ThenBy(x=>x.name)){
+          string s=r.type=="cloud"?(W.sessions.Has(r.id)?"Connecté":W.CloudLogin(r)!=null?"Mémorisé":"À configurer"):r.host==""?"À configurer":W.State(r)??"Non testé";
+          table.Rows[table.Rows.Add(r.name,r.type=="cloud"?"Cloud":"Serveur",s)].Tag=r;
+        }
+        if(at<table.RowCount)table.CurrentCell=table.Rows[at].Cells[0];
+      }
+      Record Current(){return table.CurrentRow==null?null:(Record)table.CurrentRow.Tag;}
+      void Configure(){
+        if(table.CurrentRow==null)return;
+        var r=Current();if(r==null)W.ConnectLws();else if(r.type=="cloud")W.ConnectCloud(r);else W.Edit(r);
+        Arrive();
+      }
+      void Forget(){
+        var r=Current();note.ForeColor=UI.Soft;
+        if(r!=null&&r.type=="vps"){note.Text="Ce serveur utilise une clé SSH. S-view n’enregistre aucun mot de passe pour lui.";return;}
+        string key=r==null?"lws":r.id;Vault.Delete(key);W.sessions.Disconnect(key);W.spaces.Remove(key);if(r==null)W.hasLws=false;
+        note.Text="Accès oublié sur cet ordinateur. La fiche est conservée.";Arrive();
+      }
+      async Task Test(){
+        if(table.CurrentRow==null)return;
+        var r=Current();left[1].Enabled=false;note.ForeColor=UI.Soft;note.Text="Test en cours…";string result;bool good=true;
+        try{
+          if(r==null){
+            var a=Vault.Read("lws",LwsAddress);
+            if(a==null&&!W.hasLws)throw new Friendly("Configurez d’abord le compte LWS.");
+            string problem=await W.SyncLws(a,false);if(problem!=null)throw new Friendly(problem);
+            result="Compte LWS : connexion réussie.";
+          }else if(r.type=="cloud"){
+            var f=await W.ReadFolder(r,new string[0]);
+            result=r.name+" : connexion réussie, "+f.entries.Count+" élément(s), "+SizeOf(f.used)+" utilisés.";
+          }else{
+            if(r.host=="")throw new Friendly("Renseignez l’adresse et l’utilisateur de ce serveur.");
+            if(W.checking)throw new Friendly("Un contrôle est déjà en cours. Réessayez dans un instant.");
+            await W.Scan(r);good=!W.IsAlert(r);result=r.name+" : "+(W.State(r)??"aucun relevé");
+          }
+        }catch(Exception e){good=false;result=Reason(e);}
+        if(IsDisposed)return;
+        left[1].Enabled=true;note.ForeColor=good?UI.Good:UI.Alert;note.Text=result;Arrive();
+      }
     }
   }
 }

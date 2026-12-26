@@ -1,4 +1,4 @@
-S-view 0.4.0 pour Windows 10 et 11 x64
+S-view 1.0.0 pour Windows 10 et 11 x64
 Édition de bureau native en C# · .NET Framework 4.8
 
 Démarrage
@@ -20,17 +20,19 @@ Ajoutez l’adresse https:// d’un site dans sa fiche. La colonne État indique
 Compte LWS
 Saisissez votre numéro client sans LWS- et votre clé API de production depuis une adresse IP autorisée dans le panneau LWS. Les dates reçues concernent les hébergements associés aux domaines. Les fiches manuelles sont conservées. Confirmez les échéances du domaine dans LWS Panel si les contrats sont distincts. Les échéances VPS et Nextcloud sont à saisir. Aucune commande ni aucun paiement ne sont déclenchés.
 
-Serveurs SSH
-Dans la fiche Serveur, renseignez l’adresse et l’utilisateur SSH. Le client OpenSSH de Windows, une clé par défaut ou un agent et une clé d’hôte préalablement vérifiée sont nécessaires. Le contrôle lit la mémoire, le disque racine, la charge et le temps de fonctionnement du serveur Linux. Sélectionnez un serveur puis cliquez sur « Vue en direct ». En cas d’échec, vérifiez les droits et la connectivité avant de conclure à une panne.
+Serveurs
+Ajoutez un serveur avec son adresse, son utilisateur et son port SSH. Les mesures demandent une clé déjà chargée dans OpenSSH et une empreinte déjà vérifiée. La page affiche les courbes du processeur, de la mémoire, du disque et du réseau, les disques, les programmes les plus actifs et les services en échec. « Contrôles » choisit jusqu’à 16 fichiers dont la présence est vérifiée. Une alerte s’affiche à partir de 90 % d’utilisation.
 
-La vue relève les compteurs toutes les dix secondes. Le débit est calculé sur l’intervalle écoulé, ou sur une seconde au premier relevé et après une interruption. Les graphiques conservent les 90 derniers points de la session. Le trafic agrège les interfaces Linux hors boucle locale, y compris les interfaces virtuelles qui peuvent compter deux fois un flux. Il ne s’agit pas d’une mesure continue du volume facturé. Une utilisation de 90 % du CPU, de la RAM ou du disque et toute perte ou erreur réseau pendant la mesure déclenchent un avertissement visuel.
+Terminal
+Choisissez un serveur puis « Ouvrir ». Le mot de passe ou la phrase secrète se tape dans le terminal et n’est pas enregistré. Dans la fiche du serveur, « Compte du terminal » permet un autre compte que celui des mesures, et « Fichier de clé SSH » une clé précise. Copier : sélection puis Ctrl+C. Coller : Ctrl+V ou clic droit. Les commandes utiles sont écrites sans être lancées. Relisez toujours une commande avant Entrée, surtout avec un compte administrateur.
 
-« Choisir les fichiers » permet de suivre jusqu’à 16 fichiers par serveur. Entrez un chemin Linux absolu par ligne. Les chemins font partie des exports privés. Un fichier non vide ne garantit pas que son contenu est correct. Aucun fichier n’est lu ou téléchargé. Les contrôles utilisent les permissions de l’utilisateur SSH.
+Cloud
+Cliquez sur « Connecter » et collez l’adresse habituelle de votre Nextcloud, votre identifiant et un mot de passe d’application. Vous pouvez ensuite envoyer des fichiers, aussi par glisser-déposer, les télécharger, créer un dossier, renommer, supprimer ou créer un lien public en lecture seule. Une suppression demande une confirmation. Nextcloud garde les éléments supprimés dans sa corbeille si elle est active.
 
-WebDAV et Nextcloud
-Collez l’adresse habituelle de votre Nextcloud, puis saisissez votre identifiant et un mot de passe d’application dédié. Le bouton « Créer un mot de passe d’application » ouvre la bonne page. Pour un autre service, collez l’URL WebDAV complète du dossier. Double-cliquez sur les sous-dossiers. La liste permet de vérifier la présence, le volume et la date de modification des fichiers. Elle ne valide pas la restauration d’une sauvegarde. Aucun fichier n’est téléchargé, créé ni supprimé.
+Thème
+Dans Paramètres, choisissez Comme Windows, Thème clair ou Thème sombre.
 
-Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation et WebDAV toutes les 5 minutes lorsque le dossier est ouvert. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées à la fermeture.
+Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées à la fermeture.
 
 Exporter les rappels produit un fichier ICS à importer dans un agenda. Les alarmes à J−30, J−7 et J−1 dépendent de la prise en charge par l’agenda. Mettez votre calendrier à jour après renouvellement.
 
@@ -44,3 +46,6 @@ Les contrôles portent sur le dépôt, la taille, l’empreinte SHA-256 annoncé
 
 Désinstallation
 Fermez l’application. Dans les paramètres Windows, ouvrez Applications, puis Applications installées et recherchez S-view.
+
+Auteur
+S-view est conçu et développé par Armando ANZAN. © 2026 Armando ANZAN.

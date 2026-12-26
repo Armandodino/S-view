@@ -71,14 +71,36 @@ namespace SView {
       if(total.Success&&(!Double.TryParse(total.Groups[1].Value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out m.stamp)
           ||!long.TryParse(total.Groups[2].Value,out m.received)||!long.TryParse(total.Groups[3].Value,out m.sent)||!long.TryParse(total.Groups[4].Value,out m.lost)))
         throw new Friendly("Compteurs de trafic incorrects.");
+      foreach(Match x in Regex.Matches(output,@"(?m)^SVDISK ([0-9]{1,3}) ([0-9]{1,16}) ([0-9]{1,16}) (/[^\r\n]{0,200})\r?$"))
+        m.disks.Add(new Disk{percent=Math.Min(100,Int32.Parse(x.Groups[1].Value)),used=Int64.Parse(x.Groups[2].Value)*1024,total=Int64.Parse(x.Groups[3].Value)*1024,path=x.Groups[4].Value});
+      foreach(Match x in Regex.Matches(output,@"(?m)^SVPROC ([0-9.]{1,7}) ([0-9.]{1,7}) ([^\r\n]{1,60})\r?$"))
+        m.processes.Add(new Process1{cpu=x.Groups[1].Value,ram=x.Groups[2].Value,name=x.Groups[3].Value});
+      m.failed=Regex.Matches(output,@"(?m)^SVFAIL ([^\s]{1,80})\r?$").Cast<Match>().Select(x=>x.Groups[1].Value).ToArray();
+      var cores=Regex.Match(output,@"(?m)^SVCORE ([0-9]{1,4})\r?$");if(cores.Success)m.cores=Int32.Parse(cores.Groups[1].Value);
       m.files=Regex.Matches(output,@"(?m)^SVFILE (ok|absent|type|denied|empty)\r?$").Cast<Match>().Select(x=>x.Groups[1].Value).ToArray();
       if(m.files.Length!=count)throw new Friendly("Contrôle des fichiers incomplet.");
       return m;
     }
+    public static string Exe(){
+      string ssh=Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh.exe");
+      if(!File.Exists(ssh))throw new Friendly("Le client OpenSSH de Windows n’est pas installé. Ajoutez-le dans Paramètres Windows, Fonctionnalités facultatives.");
+      return ssh;
+    }
+    public static string KeyFile(string path){
+      path=(path??"").Trim().Trim('"');
+      if(path=="")return "";
+      if(path.Length>240||path.IndexOfAny(new[]{'"','%','\r','\n'})>=0||path.StartsWith("-",StringComparison.Ordinal))throw new Friendly("Chemin de clé SSH invalide.");
+      return path;
+    }
+    /// Ligne de commande du terminal : chaque valeur est validée, aucune commande distante n’est ajoutée.
+    public static string Shell(Record r){
+      var t=new Target{host=r.host,port=r.port,user=r.shell==""?r.user:r.shell};Validate(t);
+      string key=KeyFile(r.key);
+      return (key==""?"":"-i \""+key+"\" ")+"-o ServerAliveInterval=30 -p "+t.port.ToString(CultureInfo.InvariantCulture)+" -l "+t.user+" -- "+t.host;
+    }
     public static Metrics Measure(Target t,string files="") {
       Validate(t);
-      string ssh=Path.Combine(Environment.SystemDirectory,"OpenSSH","ssh.exe");
-      if(!File.Exists(ssh))throw new Friendly("Le client OpenSSH de Windows n’est pas installé.");
+      string ssh=Exe();
       string command;
       using(var r=new StreamReader(typeof(Ssh).Assembly.GetManifestResourceStream("Linux.txt")))command=r.ReadToEnd();
       command=command.Replace("\r","")+"\n"+FileChecks(files);
