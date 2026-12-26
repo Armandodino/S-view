@@ -1,5 +1,11 @@
 # Historique de S-view
 
+## [1.0.0](docs/versions/1.0.0.md)
+
+- Nouvelle interface à pages, thèmes clair et sombre.
+- Terminal SSH intégré, gestion des fichiers cloud, courbes des serveurs et des sites.
+- Alertes, page Paramètres et mots de passe dans le coffre de Windows.
+
 ## [0.3.0](docs/versions/0.3.0.md)
 
 - Fournisseur libre pour les serveurs, domaines, sauvegardes et autres contrats.

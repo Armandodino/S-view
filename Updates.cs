@@ -172,7 +172,7 @@ namespace SView {
           await Download(http,a,local,v,timeout.Token);
           if(closing)return;
           path=local;asset=a;version=v;
-          Notify("Version "+v+" téléchargée et vérifiée. "+(prefs.enabled&&prefs.trustedRepository==repository?"Installation prévue à la fermeture.":"Cliquez sur « Installer » pour fermer et mettre à jour S-view."));
+          Notify("Version "+v+" téléchargée et vérifiée. "+(prefs.enabled&&prefs.trustedRepository==repository?"Installation prévue à la fermeture.":"Cliquez sur « Installer ». S-view se ferme, se met à jour et se rouvre."));
         }
       }catch(Friendly ex){Notify(ex.Message);}
        catch(Exception){Notify("Recherche impossible. Vérifiez l’accès à GitHub ou réessayez plus tard. La version installée reste utilisable.");}
@@ -183,8 +183,8 @@ namespace SView {
         UI.Label(d,"Version installée   "+Current+"   ·   Windows x64",24,56,462,30,10.6f,true);
         UI.Label(d,"Source GitHub   "+Source,24,89,462,25,10.5f,false);
         var state=UI.Label(d,note,24,119,462,81,10.5f,false);
-        var auto=new CheckBox{Text="Rechercher et télécharger automatiquement",Bounds=new Rectangle(24,204,462,32),Checked=prefs.enabled,Font=UI.Font(10.5f)};
-        var apply=new CheckBox{Text="Installer à la fermeture de S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
+        var auto=new Toggle{Text="Rechercher et télécharger automatiquement",Bounds=new Rectangle(24,204,462,32),Checked=prefs.enabled,Font=UI.Font(10.5f)};
+        var apply=new Toggle{Text="Installer à la fermeture de S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
         d.Controls.Add(auto);d.Controls.Add(apply);
         d.Describe(auto,"Recherche au démarrage puis toutes les 30 minutes. Seules les versions stables plus récentes sont téléchargées.");
         d.Describe(apply,"Vérifiez d’abord que le dépôt indiqué vous appartient. Ce choix autorise ses programmes à s’installer à la fermeture.");
@@ -194,9 +194,7 @@ namespace SView {
         var check=UI.Button(d,"Vérifier",24,367,135,async delegate{await Check();});
         var install=UI.Button(d,"Installer",357,367,128,delegate{
           if(!Ready)return;
-          if(MessageBox.Show(d,"Installer S-view "+version+" depuis "+Source+" et fermer l’application ? Les connexions en cours seront interrompues.","S-view",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes){
-            requested=true;d.Close();parent.BeginInvoke((Action)parent.Close);
-          }
+          d.Close();parent.BeginInvoke((Action)(()=>InstallNow(parent)));
         },true);
         Action paint=delegate{
           if(d.IsDisposed)return;
@@ -226,6 +224,13 @@ namespace SView {
         try{d.ShowDialog(parent);}finally{Changed-=paint;}
       }
     }
+    /// Ferme S-view, installe la version vérifiée puis rouvre l’application. La fermeture peut encore être annulée si un travail est en cours.
+    public void InstallNow(Form parent){
+      if(!Ready||busy||closing)return;
+      requested=true;parent.Close();
+      if(!closing)requested=false;
+    }
+    public static string Arguments(string directory,bool reopen){return "/SILENT /NORESTART /SP- "+(reopen?"/RELANCE=1 ":"")+"/DIR=\""+directory+"\"";}
     public void Finish(){
       closing=true;cancel.Cancel();
       if(Ready&&(requested||(prefs.enabled&&repository>0&&prefs.trustedRepository==repository)))pending=this;
@@ -237,7 +242,7 @@ namespace SView {
       try {
         using(var hold=File.Open(m.path,FileMode.Open,FileAccess.Read,FileShare.Read)){
           if(!VerifiedFile(m.path,m.asset,m.version))throw new InvalidDataException();
-          Process.Start(new ProcessStartInfo(m.path,"/SILENT /NORESTART /SP- /DIR=\""+Application.StartupPath+"\""){
+          Process.Start(new ProcessStartInfo(m.path,Arguments(Application.StartupPath,m.requested)){
             WorkingDirectory=Application.StartupPath,UseShellExecute=false
           });
         }

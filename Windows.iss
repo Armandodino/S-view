@@ -1,9 +1,9 @@
 #define Product "S-view"
-#define Version "0.3.0"
+#define Version "1.0.0"
 [Setup]
 AppId={{2C62E877-0A0F-4104-8816-93F11ACF72B9}
 AppName={#Product}
-AppPublisher=Armandodino
+AppPublisher=Armando ANZAN
 AppPublisherURL=https://github.com/Armandodino/S-view
 AppUpdatesURL=https://github.com/Armandodino/S-view/releases
 AppVersion={#Version}
@@ -31,6 +31,8 @@ OutputBaseFilename=S-view-Setup-x64
 VersionInfoVersion={#Version}.0
 VersionInfoDescription=Installation de S-view
 VersionInfoProductName=S-view
+VersionInfoCompany=Armando ANZAN
+VersionInfoCopyright=© 2026 Armando ANZAN
 UsePreviousAppDir=yes
 UsePreviousTasks=yes
 ChangesAssociations=no
@@ -55,7 +57,13 @@ Name: "{userprograms}\S-view"; Filename: "{app}\S-view.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\S-view"; Filename: "{app}\S-view.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not Portable
 [Run]
 Filename: "{app}\S-view.exe"; Description: "Lancer S-view"; Flags: nowait postinstall skipifsilent; Check: not Portable
+Filename: "{app}\S-view.exe"; Flags: nowait skipifnotsilent; Check: Reopen
 [Code]
+function Reopen: Boolean;
+begin
+  Result := ExpandConstant('{param:RELANCE|0}') = '1';
+end;
+
 function Portable: Boolean;
 begin
   Result := ExpandConstant('{param:PORTABLE|0}') = '1';

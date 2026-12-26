@@ -21,7 +21,30 @@ namespace SView {
     public float Factor=1;
     public int Px(float value){return (int)Math.Round(value*Factor);}
     public void Place(Control c,int x,int y,int w,int h){
-      c.SetBounds(Px(x),Px(y),Px(w),Px(h));
+      var r=new Rectangle(Px(x),Px(y),Px(w),Px(h));
+      var t=c as TextBox;
+      if(t!=null&&!t.Multiline){r.Height=Px(34);Frame(c,r);c.SetBounds(r.X+Px(11),r.Y+(r.Height-c.PreferredSize.Height)/2,r.Width-Px(22),c.PreferredSize.Height);return;}
+      if(t!=null||c is DataGridView||c.Name=="cadre"){int m=Px(t!=null||c.Name=="cadre"?10:7);Frame(c,r);r.Inflate(-m,-m);}
+      c.Bounds=r;
+    }
+    // Cadres arrondis dessinés autour des champs, des tableaux et des panneaux.
+    readonly Dictionary<Control,Rectangle> frames=new Dictionary<Control,Rectangle>();
+    readonly HashSet<Control> framed=new HashSet<Control>();
+    void Frame(Control c,Rectangle r){
+      Rectangle old;bool known=frames.TryGetValue(c,out old);
+      frames[c]=r;var p=c.Parent;
+      if(!known){
+        c.VisibleChanged+=delegate{if(c.Parent!=null)c.Parent.Invalidate(frames[c]);};
+        if(c is TextBox){c.GotFocus+=delegate{if(c.Parent!=null)c.Parent.Invalidate(frames[c]);};c.LostFocus+=delegate{if(c.Parent!=null)c.Parent.Invalidate(frames[c]);};}
+      }else if(old!=r)p.Invalidate(old);
+      if(old!=r)p.Invalidate(r);
+      if(framed.Add(p))p.Paint+=delegate(object o,PaintEventArgs e){
+        foreach(Control x in p.Controls){
+          Rectangle at;if(!x.Visible||!frames.TryGetValue(x,out at)||!e.ClipRectangle.IntersectsWith(at))continue;
+          bool field=x is TextBox;
+          Draw.Card(e.Graphics,at,field&&!((TextBox)x).Multiline?at.Height*.36f:Px(18),x.BackColor.ToArgb()==UI.Term.ToArgb()?UI.Term:field?x.BackColor:UI.Panel,field&&x.Focused?UI.Accent:UI.Line);
+        }
+      };
     }
     public void Describe(Control c,string description){
       c.AccessibleDescription=description;
@@ -32,9 +55,15 @@ namespace SView {
       AutoScaleMode=AutoScaleMode.None;
       Disposed+=delegate {Tips.Dispose();};
     }
+    void Collect(Control parent){
+      foreach(Control c in parent.Controls){
+        design.Add(new Item{Control=c,Box=c.Bounds,Points=c.Font.Size*.75f,Bold=c.Font.Name.IndexOf("Semibold",StringComparison.OrdinalIgnoreCase)>=0});
+        if(c is Panel)Collect(c);
+      }
+    }
     protected override void OnLoad(EventArgs e){
       initial=ClientSize;
-      foreach(Control c in Controls)design.Add(new Item{Control=c,Box=c.Bounds,Points=c.Font.Size*.75f,Bold=c.Font.Name.IndexOf("Semibold",StringComparison.OrdinalIgnoreCase)>=0});
+      Collect(this);
       float factor=1;
       try {factor=GetDpiForWindow(Handle)/96f;}
       catch(EntryPointNotFoundException){using(var g=CreateGraphics())factor=g.DpiX/96f;}
@@ -50,7 +79,7 @@ namespace SView {
         bool main=this is MainWindow;
         int frameW=Width-ClientSize.Width,frameH=Height-ClientSize.Height;
         int fullW=area.Width-frameW-16,fullH=area.Height-frameH-16;
-        float max=Math.Min(fullW/(main?850f:initial.Width),fullH/(main?480f:initial.Height));
+        float max=Math.Min(fullW/(main?940f:initial.Width),fullH/(main?560f:initial.Height));
         Factor=Math.Max(.8f,Math.Min(requested,max));
         MinimumSize=Size.Empty;
         if(WindowState==FormWindowState.Normal){
@@ -63,16 +92,17 @@ namespace SView {
             Top=Math.Max(area.Top,Math.Min(area.Bottom-Height,target.Top+(target.Height-Height)/2));
           }
         }
-        float actual=Math.Min(ClientSize.Width/(main?850f:initial.Width),ClientSize.Height/(main?480f:initial.Height));
+        float actual=Math.Min(ClientSize.Width/(main?940f:initial.Width),ClientSize.Height/(main?560f:initial.Height));
         Factor=Math.Max(.75f,Math.Min(Factor,actual));
-        if(main)MinimumSize=SizeFromClientSize(new Size(Px(850),Px(480)));
+        if(main)MinimumSize=SizeFromClientSize(new Size(Px(940),Px(560)));
         Font=UI.Font(10,false,Factor);
         foreach(Item i in design) {
           Control c=i.Control;
           var box=i.Box;
+          if(c is ISelfScaled){((ISelfScaled)c).Rescale(Factor);Place(c,box.X,box.Y,box.Width,box.Height);continue;}
           c.Font=UI.Font(i.Points,i.Bold,Factor);
           Place(c,box.X,box.Y,box.Width,box.Height);
-          if(c is ComboBox)((ComboBox)c).ItemHeight=Px(21);
+          if(c is ComboBox)((ComboBox)c).ItemHeight=Px(26);
           var grid=c as DataGridView;
           if(grid==null)continue;
           grid.Font=UI.Font(10.2f,false,Factor);
@@ -84,8 +114,8 @@ namespace SView {
           grid.DefaultCellStyle.Padding=new Padding(Px(9),0,Px(2),0);
           grid.RowTemplate.Height=Px(44);
           for(int j=0;j<grid.RowCount;j++)grid.Rows[j].Height=Px(44);
-          int[] minima=main?new[]{125,106,122,102,139,155}:new[]{185,87,142};
-          for(int j=0;j<grid.ColumnCount;j++)grid.Columns[j].MinimumWidth=Px(minima[j]);
+          int[] minima=grid.Tag as int[]??new[]{185,87,142};
+          for(int j=0;j<grid.ColumnCount&&j<minima.Length;j++)grid.Columns[j].MinimumWidth=Px(minima[j]);
           grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.None;
           grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;
         }
