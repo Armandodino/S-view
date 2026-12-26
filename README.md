@@ -48,7 +48,11 @@ Le débit réseau additionne les interfaces hors boucle locale, il est indicatif
 
 ## Nouvelles versions
 
-S-view vérifie par défaut les versions stables de [Armandodino/S-view](https://github.com/Armandodino/S-view) à l’ouverture, puis toutes les 30 minutes. Une notification Windows et un bouton vert en haut de S-view signalent une version prête. Un clic sur l’un ou l’autre suffit : S-view se ferme, s’installe et se rouvre. L’application doit rester ouverte, éventuellement réduite. Pour installer sans intervention lors des prochaines publications, ouvrez **Mises à jour**, cliquez sur **Vérifier**, contrôlez le nom du dépôt puis cochez **Installer à la fermeture de S-view**. La case est disponible une fois le dépôt identifié. Dans ce cas, S-view ne se rouvre pas tout seul.
+S-view vérifie par défaut les versions stables de [Armandodino/S-view](https://github.com/Armandodino/S-view) à l’ouverture, puis toutes les 30 minutes. Une notification Windows et un bouton vert en haut de S-view signalent une version prête. Un clic sur l’un ou l’autre suffit : S-view se ferme, s’installe et se rouvre. 
+
+La croix masque S-view près de l’horloge Windows. Les contrôles et notifications activés dans Paramètres continuent pendant la session, ordinateur éveillé et connecté. Double-cliquez sur l’icône ou relancez le raccourci pour revenir. Si un mot de passe est configuré, déverrouillez S-view au démarrage pour lancer les contrôles. La fenêtre se verrouille aussi quand vous la masquez. Pour arrêter la surveillance, faites un clic droit sur l’icône puis choisissez « Quitter S-view ». Après un redémarrage, relancez S-view.
+
+ Pour installer sans intervention lors des prochaines publications, ouvrez **Mises à jour**, cliquez sur **Vérifier**, contrôlez le nom du dépôt puis cochez **Installer en quittant S-view**. La case est disponible une fois le dépôt identifié. Dans ce cas, S-view ne se rouvre pas tout seul.
 
 L’accès aux publications est anonyme. Si le dépôt est privé ou si aucune version n’a été publiée, le tableau reste disponible. Le logiciel ne demande aucun jeton GitHub. L’installateur ne possède pas de signature Authenticode. Consultez [les garanties et limites](SECURITY.md).
 

@@ -1,5 +1,5 @@
 #define Product "S-view"
-#define Version "1.1.1"
+#define Version "1.2.0"
 [Setup]
 AppId={{2C62E877-0A0F-4104-8816-93F11ACF72B9}
 AppName={#Product}

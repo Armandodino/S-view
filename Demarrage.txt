@@ -1,4 +1,4 @@
-S-view 1.1.1 pour Windows 10 et 11 x64
+S-view 1.2.0 pour Windows 10 et 11 x64
 Édition de bureau native en C# · .NET Framework 4.8
 
 Démarrage
@@ -32,7 +32,7 @@ Cliquez sur « Connecter » et collez l’adresse habituelle de votre Nextcloud,
 Thème
 Dans Paramètres, choisissez Comme Windows, Thème clair ou Thème sombre.
 
-Les contrôles périodiques fonctionnent dans l’application ouverte. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées à la fermeture.
+La croix masque S-view près de l’horloge Windows. Les contrôles et notifications activés dans Paramètres continuent pendant la session, ordinateur éveillé et connecté. Double-cliquez sur l’icône ou relancez le raccourci pour revenir. Si un mot de passe est configuré, déverrouillez S-view au démarrage pour lancer les contrôles. La fenêtre se verrouille aussi quand vous la masquez. Pour arrêter la surveillance, faites un clic droit sur l’icône puis choisissez « Quitter S-view ». Après un redémarrage, relancez S-view. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées en quittant S-view.
 
 Exporter les rappels produit un fichier ICS à importer dans un agenda. Les alarmes à J−30, J−7 et J−1 dépendent de la prise en charge par l’agenda. Mettez votre calendrier à jour après renouvellement.
 
@@ -48,7 +48,7 @@ Mises à jour
 
 La recherche utilise le dépôt public Armandodino/S-view sur GitHub. Elle fonctionne au démarrage et toutes les 30 minutes quand S-view est ouvert, même réduit. Le registre reste local. Si le dépôt est privé ou si la première version n’a pas été publiée, le bouton Vérifier vous le signale.
 
-Dès qu’une nouvelle version est prête, Windows peut afficher une notification. Cliquez dessus ou sur le bouton vert « Installer la version » en haut de S-view : l’application se ferme, se met à jour et se rouvre. Si un transfert ou un terminal est en cours, S-view demande d’abord votre accord. Si les notifications Windows sont désactivées, le bouton reste visible. Pour automatiser aussi cette dernière étape, vérifiez le nom du dépôt puis cochez Installer à la fermeture de S-view. Cette autorisation peut être retirée à tout moment. Dans ce dernier cas, S-view ne se rouvre pas tout seul.
+Dès qu’une nouvelle version est prête, Windows peut afficher une notification. Cliquez dessus ou sur le bouton vert « Installer la version » en haut de S-view : l’application se ferme, se met à jour et se rouvre. Si un transfert ou un terminal est en cours, S-view demande d’abord votre accord. Si les notifications Windows sont désactivées, le bouton reste visible. Pour automatiser aussi cette dernière étape, vérifiez le nom du dépôt puis cochez Installer en quittant S-view. Cette autorisation peut être retirée à tout moment. Dans ce dernier cas, S-view ne se rouvre pas tout seul.
 
 Les contrôles portent sur le dépôt, la taille, l’empreinte SHA-256 annoncée par GitHub et la version du programme. L’installeur ne dispose pas de signature d’éditeur Windows. La sécurité de la publication dépend du compte qui gère le dépôt.
 

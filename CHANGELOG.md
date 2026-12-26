@@ -1,5 +1,10 @@
 # Historique de S-view
 
+## [1.2.0](docs/versions/1.2.0.md)
+
+- Surveillance en arrière-plan, notifications de rétablissement et priorité aux serveurs en alerte.
+- Distinction des contrôles en attente, des échecs et des mesures disponibles.
+
 ## [1.1.1](docs/versions/1.1.1.md)
 
 - Import : mise à jour des fiches existantes, dates jj/mm/aaaa et adresses reconnues.

@@ -38,7 +38,10 @@ namespace SView {
     public void SavePrefs(){watching=prefs.servers;prefs.Save(folder);}
     /// Prévient une seule fois quand un service passe de bon à mauvais.
     void Flag(Record r,bool good){
-      if(good){alerts.Remove(r.id);return;}
+      if(good){
+        if(alerts.Remove(r.id)&&prefs.notify)Notify(r.name,"Retour à la normale.");
+        return;
+      }
       if(alerts.Add(r.id)&&prefs.notify)Notify(r.name,Detail(r));
     }
     Preferences prefs;
@@ -219,7 +222,7 @@ namespace SView {
         auto=UI.Label(this,"Contrôles automatiques",0,0,300,28,12,true);
         sites=Check(this,"Vérifier les sites toutes les 5 minutes",true,0,0,420);
         servers=Check(this,"Contrôler les serveurs toutes les 60 secondes",true,0,0,420);
-        notify=Check(this,"Me prévenir quand un service tombe en panne",true,0,0,420);
+        notify=Check(this,"Signaler les incidents et les rétablissements",true,0,0,420);
         W.Describe(sites,"Ouvre la page publique de chaque fiche avec une adresse. Aucun identifiant n’est envoyé.");
         W.Describe(servers,"Relevé SSH en lecture seule avec votre clé.");
         EventHandler change=delegate{if(!filling)Save();};sites.CheckedChanged+=change;servers.CheckedChanged+=change;notify.CheckedChanged+=change;

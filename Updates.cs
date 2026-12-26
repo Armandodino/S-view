@@ -37,6 +37,7 @@ namespace SView {
     UpdatePreferences prefs=new UpdatePreferences();
     DateTime next;
     bool busy,closing,requested;
+    public bool Installing{get{return requested;}}
     long repository;
     string note="La recherche automatique s’effectue à l’ouverture puis toutes les 30 minutes.";
     string path;
@@ -172,7 +173,7 @@ namespace SView {
           await Download(http,a,local,v,timeout.Token);
           if(closing)return;
           path=local;asset=a;version=v;
-          Notify("Version "+v+" téléchargée et vérifiée. "+(prefs.enabled&&prefs.trustedRepository==repository?"Installation prévue à la fermeture.":"Cliquez sur « Installer ». S-view se ferme, se met à jour et se rouvre."));
+          Notify("Version "+v+" téléchargée et vérifiée. "+(prefs.enabled&&prefs.trustedRepository==repository?"Installation prévue en quittant S-view.":"Cliquez sur « Installer ». S-view se ferme, se met à jour et se rouvre."));
         }
       }catch(Friendly ex){Notify(ex.Message);}
        catch(Exception){Notify("Recherche impossible. Vérifiez l’accès à GitHub ou réessayez plus tard. La version installée reste utilisable.");}
@@ -184,11 +185,11 @@ namespace SView {
         UI.Label(d,"Source GitHub   "+Source,24,89,462,25,10.5f,false);
         var state=UI.Label(d,note,24,119,462,81,10.5f,false);
         var auto=new Toggle{Text="Rechercher et télécharger automatiquement",Bounds=new Rectangle(24,204,462,32),Checked=prefs.enabled,Font=UI.Font(10.5f)};
-        var apply=new Toggle{Text="Installer à la fermeture de S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
+        var apply=new Toggle{Text="Installer en quittant S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
         d.Controls.Add(auto);d.Controls.Add(apply);
         d.Describe(auto,"Recherche au démarrage puis toutes les 30 minutes. Seules les versions stables plus récentes sont téléchargées.");
-        d.Describe(apply,"Vérifiez d’abord que le dépôt indiqué vous appartient. Ce choix autorise ses programmes à s’installer à la fermeture.");
-        var locked=UI.Label(d,"Installer à la fermeture de S-view",44,240,440,32,10.5f,false);
+        d.Describe(apply,"Vérifiez d’abord que le dépôt indiqué vous appartient. Ce choix autorise ses programmes à s’installer en quittant S-view.");
+        var locked=UI.Label(d,"Installer en quittant S-view",44,240,440,32,10.5f,false);
         var warning=UI.Label(d,"",24,278,462,67,9.7f,false);
         var close=(Button)d.CancelButton;close.Text="Fermer";
         var check=UI.Button(d,"Vérifier",24,367,135,async delegate{await Check();});
@@ -204,7 +205,7 @@ namespace SView {
           install.Visible=Ready;auto.Enabled=true;
           check.Visible=!busy;
           warning.Text=!auto.Checked?"Utilisez « Vérifier » pour chercher une mise à jour manuellement.":
-            !apply.Enabled?"Après une vérification du dépôt, vous pourrez autoriser l’installation à la fermeture.":
+            !apply.Enabled?"Après une vérification du dépôt, vous pourrez autoriser l’installation en quittant S-view.":
             apply.Checked?"Les versions vérifiées seront installées quand vous quitterez S-view. Votre registre sera conservé.":
             "L’installation demande votre accord. N’autorisez l’installation automatique que si vous faites confiance à ce dépôt.";
         };
@@ -215,7 +216,7 @@ namespace SView {
           try{
             if(!auto.Checked)apply.Checked=false;
             Save(auto.Checked,apply.Checked?(repository>0?repository:prefs.trustedRepository):0);
-            if(Ready)note="Version "+version+" vérifiée. "+(apply.Checked?"Installation prévue à la fermeture.":"Cliquez sur « Installer » pour mettre à jour S-view.");
+            if(Ready)note="Version "+version+" vérifiée. "+(apply.Checked?"Installation prévue en quittant S-view.":"Cliquez sur « Installer » pour mettre à jour S-view.");
           }catch(Exception ex){auto.Checked=prefs.enabled;apply.Checked=prefs.trustedRepository>0;UI.Error(d,ex);}
           finally{editing=false;paint();}
         };

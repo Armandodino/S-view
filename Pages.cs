@@ -86,12 +86,18 @@ namespace SView {
       Put(rings,col,y,half,rh);Put(res,col,y+rh+gap,half,h-y-rh-gap);
     }
     public override void Arrive(){Tick();Fill();}
+    static void Summary(Tile tile,int total,int known,int bad,string empty,string good){
+      int waiting=total-known;
+      string note=total==0?empty:bad>0?bad+" alerte(s)"+(waiting>0?" · "+waiting+" en attente":""):
+        waiting>0?waiting+" en attente":good;
+      tile.Set(total==0?"—":(known-bad)+" / "+total,note,bad>0);
+    }
     public void Fill(){
       var rows=W.Records;
       var vps=rows.Where(r=>r.type=="vps"&&r.host!="").ToList();int bad=vps.Count(W.IsAlert),known=vps.Count(r=>W.State(r)!=null);
-      servers.Set(vps.Count==0?"—":known==0?vps.Count.ToString():(known-bad)+" / "+vps.Count,vps.Count==0?"Ajoutez un serveur":known==0?"Contrôle en attente":bad==0?"Tout va bien":bad+" à vérifier",bad>0);
-      var web=rows.Where(r=>r.type!="vps"&&r.web!="").ToList();int down=web.Count(W.IsAlert),seen=web.Count(r=>W.State(r)!=null);
-      sites.Set(web.Count==0?"—":seen==0?web.Count.ToString():(seen-down)+" / "+web.Count,web.Count==0?"Ajoutez l’adresse d’un site":seen==0?"Vérification en attente":down==0?"Tous répondent":down+" à vérifier",down>0);
+      Summary(servers,vps.Count,known,bad,"Ajoutez un serveur","Tout va bien");
+      var web=rows.Where(r=>r.type!="vps"&&r.web!="").ToList();int down=web.Count(W.IsAlert),seen=web.Count(r=>W.SiteOf(r.id)!=null);
+      Summary(sites,web.Count,seen,down,"Ajoutez l’adresse d’un site","Tous répondent");
       long used,free;bool any=W.Space(out used,out free);
       cloud.Set(any?MainWindow.SizeOf(used):"—",any?(free>0?MainWindow.SizeOf(free)+" libres":"Espace libre non communiqué"):"Connectez un cloud",any&&free>0&&free<(used+free)/10);
       int soon=rows.Count(r=>r.Due.HasValue&&r.Due.Value<=DateTime.Today.AddDays(30));
@@ -100,10 +106,12 @@ namespace SView {
       foreach(var r in rows.Where(W.IsAlert))Add(r,W.Detail(r));
       foreach(var r in rows.Where(r=>r.Due.HasValue&&r.Due.Value<=DateTime.Today.AddDays(30)).OrderBy(r=>r.Due)){
         int d=(int)(r.Due.Value-DateTime.Today).TotalDays;Add(r,d<0?"Échéance dépassée":d==0?"Expire aujourd’hui":"Expire dans "+d+" jour"+(d>1?"s":""));}
-      if(todo.RowCount==0)todo.Rows.Add("Rien à signaler","Tout va bien pour le moment");
+      int waiting=vps.Count-known+web.Count-seen;
+      if(waiting>0)todo.Rows.Add("En attente",waiting+" contrôle(s) sans résultat");
+      else if(todo.RowCount==0)todo.Rows.Add("Rien à signaler","Aucune alerte en cours");
       todo.ClearSelection();
-      var first=vps.FirstOrDefault();res.Visible=rings.Visible=first!=null;
-      if(first!=null){var h=W.Series(first);res.Points=h;res.Title="";var last=h.LastOrDefault(p=>p.data!=null);rings.Set(first.name,last==null?null:last.data);}
+      var first=W.PriorityServer();res.Visible=rings.Visible=first!=null;
+      if(first!=null){var h=W.Series(first);res.Points=h;res.Title="";rings.Set(first.name,W.Latest(first));}
     }
     void Add(Record r,string s){var row=todo.Rows[todo.Rows.Add(r.name,s)];row.Tag=r;row.Cells[1].Style.ForeColor=UI.Alert;row.Cells[1].ToolTipText=s;}
   }
@@ -143,9 +151,17 @@ namespace SView {
       else{Put(disks,x,y,t,bh);Put(procs,x+t+14,y,t,bh);Put(checks,x+2*(t+14),y,cw-2*(t+14),bh);}
       Put(empty,x,150,cw,60);
     }
+    void PaintStatus(DataGridViewRow row,Record r){
+      var text=W.State(r);
+      row.Cells[0].ToolTipText=r.name;
+      row.Cells[1].ToolTipText=text??"Aucun relevé disponible";
+      row.Cells[1].Value=r.host==""?"À configurer":text==null?"En attente":W.IsAlert(r)?
+        (W.Latest(r)==null?"Échec":"Alerte"):"Normal";
+      row.Cells[1].Style.ForeColor=W.IsAlert(r)?UI.Alert:UI.Ink;
+    }
     public override void Arrive(){
       var keep=current;current=null;list.Rows.Clear();
-      foreach(var r in W.Records.Where(r=>r.type=="vps").OrderBy(r=>r.name)){var row=list.Rows[list.Rows.Add(r.name,W.State(r)??"Non testé")];row.Tag=r;if(W.IsAlert(r))row.Cells[1].Style.ForeColor=UI.Alert;}
+      foreach(var r in W.Records.Where(r=>r.type=="vps").OrderBy(r=>r.name)){var row=list.Rows[list.Rows.Add(r.name,"")];row.Tag=r;PaintStatus(row,r);}
       var all=list.Rows.Cast<DataGridViewRow>().ToList();
       var pick=all.FirstOrDefault(r=>keep!=null&&((Record)r.Tag).id==keep.id)??all.FirstOrDefault();
       if(pick!=null){list.CurrentCell=pick.Cells[0];Show((Record)pick.Tag);}else Show(null);
@@ -160,7 +176,7 @@ namespace SView {
       try{await W.Scan(r);}finally{reading=false;if(!IsDisposed)refresh.Enabled=true;}
       if(IsDisposed||r!=current)return;
       Show(r);
-      foreach(DataGridViewRow row in list.Rows)if(row.Tag==r){row.Cells[1].Value=W.State(r);row.Cells[1].Style.ForeColor=W.IsAlert(r)?UI.Alert:UI.Ink;}
+      foreach(DataGridViewRow row in list.Rows)if(row.Tag==r)PaintStatus(row,r);
     }
     void Show(Record r){
       current=r;bool on=r!=null;
@@ -170,6 +186,7 @@ namespace SView {
       var last=h.LastOrDefault();var m=last==null?null:last.data;
       state.ForeColor=W.IsAlert(r)?UI.Alert:UI.Soft;
       state.Text=m==null?(W.State(r)??"En attente du premier relevé"):last.time.ToLocalTime().ToString("HH:mm:ss")+"   ·   "+Reading.Status(m)+"   ·   En service "+(m.uptime/86400)+" j "+(m.uptime/3600%24)+" h   ·   Charge "+m.load.ToString("0.00")+(m.cores>0?" sur "+m.cores+" cœurs":"");
+      W.Describe(state,state.Text);
       disks.Rows.Clear();procs.Rows.Clear();checks.Rows.Clear();
       if(m!=null){
         foreach(var d in m.disks){var row=disks.Rows[disks.Rows.Add(d.path,d.percent+" % de "+MainWindow.SizeOf(d.total))];if(d.percent>=90)row.Cells[1].Style.ForeColor=UI.Alert;row.Cells[1].ToolTipText=MainWindow.SizeOf(d.used)+" utilisés";}

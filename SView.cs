@@ -19,8 +19,8 @@ using System.Diagnostics;
 [assembly: AssemblyDescription("Serveurs, clouds, sites et abonnements dans une seule application")]
 [assembly: AssemblyCompany("Armando ANZAN")]
 [assembly: AssemblyCopyright("© 2026 Armando ANZAN")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace SView {
   public sealed class Friendly : Exception { public Friendly(string message):base(message){} }

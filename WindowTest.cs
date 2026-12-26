@@ -210,7 +210,26 @@ public class WindowTest {
     }
     Locks(Path.Combine(where,"lock"));
     using(var blank=new MainWindow(Path.Combine(where,"empty"))){
-      blank.ShowInTaskbar=false;blank.Opacity=0;blank.Show();Scales(blank,"vide");Shot(blank,"accueil");blank.Close();
+      blank.ShowInTaskbar=false;blank.Opacity=0;blank.Show();Scales(blank,"vide");Shot(blank,"accueil");
+      var a=new Record{name="A",host="a.example"};var b=new Record{name="B",host="b.example"};
+      blank.Records.Add(a);blank.Records.Add(b);
+      var states=(System.Collections.Generic.Dictionary<string,string>)typeof(MainWindow).GetField("measures",Hidden).GetValue(blank);
+      states[a.id]="OK";blank.Go("Accueil");
+      Assert(All(blank).OfType<Tile>().Any(t=>t.AccessibleDescription!=null&&t.AccessibleDescription.Contains("1 en attente")),"Contrôle partiel");
+      states[b.id]="Échec";blank.Prefs.notify=false;
+      typeof(MainWindow).GetMethod("Flag",Hidden).Invoke(blank,new object[]{b,false});
+      blank.Series(b).Add(new Reading{data=sample});blank.Series(b).Add(new Reading());
+      Assert(blank.PriorityServer()==b&&blank.Latest(b)==null,"Priorité et mesure indisponible");
+      typeof(MainWindow).GetMethod("Flag",Hidden).Invoke(blank,new object[]{b,true});
+      Assert(!blank.IsAlert(b),"Rétablissement");
+      typeof(MainWindow).GetField("tray",Hidden).SetValue(blank,new NotifyIcon());
+      typeof(MainWindow).GetField("explained",Hidden).SetValue(blank,true);
+      blank.Close();Application.DoEvents();
+      Assert(!blank.IsDisposed&&!blank.Visible&&((Timer)typeof(MainWindow).GetField("clock",Hidden).GetValue(blank)).Enabled,"Arrière-plan");
+      typeof(MainWindow).GetMethod("RestoreWindow",Hidden).Invoke(blank,null);
+      Assert(blank.Visible,"Restauration");
+      typeof(MainWindow).GetMethod("ExitFromTray",Hidden).Invoke(blank,null);
+      Assert(blank.IsDisposed,"Arrêt explicite");
     }
     Console.WriteLine("OK - 100/125/150/175/200 %, 7 pages, 9 dialogues, verrouillage, LWS, rapport, thèmes, vide, fenêtre native, lecture et enregistrement, import, doublons, recherche et rappels.");return 0;
   }

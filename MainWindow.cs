@@ -58,11 +58,13 @@ namespace SView {
       AddPage(new SubscriptionsPage(this,BuildSubscriptions));AddPage(new SettingsPage(this));
       if(online){
         tray=new NotifyIcon{Icon=Icon,Text="S-view",Visible=true};
-        var menu=new ContextMenuStrip();menu.Items.Add("Ouvrir S-view",null,delegate{RestoreWindow();});menu.Items.Add("Verrouiller",null,delegate{if(Enabled||Guard.Exists(folder)){RestoreWindow();LockNow();}});tray.ContextMenuStrip=menu;
+        var menu=new ContextMenuStrip();menu.Items.Add("Ouvrir S-view",null,delegate{RestoreWindow();});menu.Items.Add("Verrouiller",null,delegate{if(Enabled||Guard.Exists(folder)){RestoreWindow();LockNow();}});menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Quitter S-view",null,delegate{ExitFromTray();});
+        tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate{RestoreWindow();};
         tray.BalloonTipClicked+=delegate{
           // Seule la notification de mise à jour installe : les alertes de panne ouvrent simplement S-view.
-          bool update=updateNotice;RestoreWindow();if(update&&Enabled)manager.InstallNow(this);
+          bool update=updateNotice;RestoreWindow();if(update&&Enabled&&!covered)manager.InstallNow(this);
         };
       }
       install=UI.Button(this,"",0,0,250,()=>manager.InstallNow(this),true);install.Visible=false;
@@ -97,7 +99,7 @@ namespace SView {
           if(!Live)return;
           if(!started)return;
           manager.Schedule();
-          if(watching)await Scan();
+          if(prefs.servers)await Scan();
           if(prefs.sites&&(DateTime.UtcNow-lastSites).TotalMinutes>=5)await CheckSites();
           if((hasLws||hasKvm)&&(DateTime.UtcNow-lastLws).TotalHours>=6){if(hasLws)await SyncLws(null,false);if(hasKvm&&!IsDisposed)await SyncVps(null);}
         }catch(Exception e){if(!IsDisposed)footer.Text=Reason(e);}
@@ -106,6 +108,17 @@ namespace SView {
       if(Live){Shown+=async delegate{if(!Guard.Exists(folder))await Begin();else veil.Give();};Microsoft.Win32.SystemEvents.SessionSwitch+=SessionSwitch;Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerSwitch;Microsoft.Win32.SystemEvents.UserPreferenceChanged+=SystemTheme;}
       FormClosing+=delegate(object o,FormClosingEventArgs e){
         if(e.CloseReason!=CloseReason.UserClosing)return;
+        if(tray!=null&&!quitting&&!manager.Installing){
+          e.Cancel=true;
+          if(!Visible)return;
+          if(Guard.Exists(folder))LockNow();
+          Hide();
+          if(!explained&&!updateNotice){
+            explained=true;
+            Notify("S-view reste actif","Contrôles selon vos paramètres. Double-cliquez sur l’icône près de l’horloge pour revenir. Clic droit pour quitter.");
+          }
+          return;
+        }
         int open=terminal.Open_Count;string busy=cloudPage.Busy?"Un transfert de fichiers est en cours.":open>0?open+" session(s) de terminal encore ouverte(s).":"";
         if(busy!=""&&MessageBox.Show(this,busy+" Fermer S-view quand même ?","S-view",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)e.Cancel=true;
         else cloudPage.Cancel();
@@ -124,13 +137,24 @@ namespace SView {
       for(int i=0;i<pages.Count;i++){nav[i].Selected=pages[i]==next;nav[i].Invalidate();}
       next.BringToFront();next.Arrive();
     }
-    // Barre du bas : premier serveur, sites et heure.
+    // Même priorité sur l’accueil et dans les indicateurs permanents.
+    public Record PriorityServer(){
+      return inventory.Rows.Where(x=>x.type=="vps"&&x.host!="")
+        .OrderByDescending(x=>IsAlert(x)?(Latest(x)==null?3:2):State(x)==null?0:1)
+        .FirstOrDefault();
+    }
+    public Metrics Latest(Record r){
+      var point=r==null?null:Series(r).LastOrDefault();
+      return point==null?null:point.data;
+    }
     void Islands(){
-      var r=inventory.Rows.Where(x=>x.type=="vps"&&x.host!="").FirstOrDefault();
-      var last=r==null?null:Series(r).LastOrDefault(p=>p.data!=null);
+      var r=PriorityServer();
+      var last=Latest(r);
+      string source=r==null?"Aucun serveur":r.name+" · "+(State(r)??"En attente");
+      Tips.SetToolTip(cpu,source);Tips.SetToolTip(ram,source);
       if(last==null){cpu.Set("—",0,false);ram.Set("—",0,false);}
-      else{cpu.Set(last.data.cpu+" %",last.data.cpu/100.0,last.data.cpu>=90);ram.Set(last.data.ram+" %",last.data.ram/100.0,last.data.ram>=90);}
-      var web=inventory.Rows.Where(x=>x.type!="vps"&&x.web!=""&&measures.ContainsKey(x.id)).ToList();int up=web.Count(x=>!alerts.Contains(x.id));
+      else{cpu.Set(last.cpu+" %",last.cpu/100.0,last.cpu>=90);ram.Set(last.ram+" %",last.ram/100.0,last.ram>=90);}
+      var web=inventory.Rows.Where(x=>x.type!="vps"&&x.web!="").ToList();int up=web.Count(x=>SiteOf(x.id)!=null&&!IsAlert(x));
       siteIsland.Set(web.Count==0?"—":up+"/"+web.Count,web.Count==0?0:(double)up/web.Count,up<web.Count);
       time.Set(DateTime.Now.ToString("HH:mm"),-1,false);time.Text=DateTime.Now.ToString("ddd d",fr);
     }
@@ -179,7 +203,19 @@ namespace SView {
     }
     NotifyIcon tray;
     string notified;
-    void RestoreWindow(){
+    bool quitting,explained;
+    void ExitFromTray(){
+      if(!Enabled)return;
+      if(!Visible&&(cloudPage.Busy||terminal.Open_Count>0))RestoreWindow();
+      quitting=true;
+      try{Close();}finally{quitting=false;}
+    }
+    internal void RestoreWindow(){
+      if(!Visible){
+        Show();
+        if(!covered)page.Arrive();
+        else veil.Give();
+      }
       if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
       Activate();
     }
@@ -326,8 +362,8 @@ namespace SView {
           v.web=v.type=="vps"?a.web:Sites.Address(web.Text);
           if(a.source=="lws"&&v.type==a.type&&v.name==a.name&&v.date==a.date)v.source="lws";
           inventory.Write(v,r);
-          if(v.host!=a.host||v.port!=a.port||v.user!=a.user){history.Remove(v.id);watching=false;measures.Remove(v.id);alerts.Remove(v.id);}
-          if(v.web!=a.web){measures.Remove(v.id);details.Remove(v.id);alerts.Remove(v.id);sessions.Disconnect(v.id);lastSites=DateTime.MinValue;}
+          if(v.host!=a.host||v.port!=a.port||v.user!=a.user){history.Remove(v.id);watching=prefs.servers;measures.Remove(v.id);alerts.Remove(v.id);}
+          if(v.web!=a.web){siteStates.Remove(v.id);measures.Remove(v.id);details.Remove(v.id);alerts.Remove(v.id);sessions.Disconnect(v.id);lastSites=DateTime.MinValue;}
           d.Close();ResetRows();
         },true);
         d.Shown+=delegate{name.Focus();};d.ShowDialog(Front());
@@ -512,7 +548,7 @@ void Import(){
           if(value!=r.files){
             var old=r.files;r.files=value;
             try{inventory.Save(inventory.Rows.ToList());}catch{r.files=old;throw;}
-            Series(r).Clear();measures.Remove(r.id);
+            Series(r).Clear();measures.Remove(r.id);alerts.Remove(r.id);
           }
           d.Close();
         },true);
@@ -534,7 +570,7 @@ void Import(){
             Remember(v,m);
             measures[v.id]=Reading.Status(m)=="Aucun seuil dépassé"?"CPU "+m.cpu+" % · RAM "+m.ram+" %":Reading.Status(m);ok++;
             Flag(v,Reading.Status(m)=="Aucun seuil dépassé");
-          }catch(Exception e){failed++;Remember(v,null);measures[v.id]=e is Friendly?e.Message:"Échec du contrôle";Flag(v,false);}
+          }catch(Exception e){if(IsDisposed||!inventory.Rows.Contains(v))continue;failed++;Remember(v,null);measures[v.id]=e is Friendly?e.Message:"Échec du contrôle";Flag(v,false);}
           RefreshRows();
         }
         footer.Text="SSH à "+DateTime.Now.ToString("HH:mm")+"    ·    "+ok+" accès confirmé(s)    ·    "+failed+" échec(s)"+(watching?"    ·    Toutes les 60 s":"");
@@ -545,12 +581,18 @@ void Import(){
     [STAThread] public static void Main(){
       bool first;
       using(var mutex=new System.Threading.Mutex(true,@"Local\SView.Wpf.Production.01",out first)){
-        if(!first){MessageBox.Show("S-view est déjà ouvert.","S-view");return;}
+        using(var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\SView.Show.01")){
+        if(!first){wake.Set();return;}
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
         try{
           string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"S-view","Registre");
-          Application.Run(new MainWindow(root,true));
+          using(var window=new MainWindow(root,true))
+          using(var timer=new System.Windows.Forms.Timer{Interval=500}){
+            timer.Tick+=delegate{if(wake.WaitOne(0)&&!window.IsDisposed)window.RestoreWindow();};
+            timer.Start();Application.Run(window);
+          }
         }catch(Exception e){MessageBox.Show("S-view ne peut pas ouvrir le registre local. Vos données sont conservées.\n"+e.GetType().Name,"S-view");}
+      }
       }
       UpdateManager.InstallAfterExit();
     }
