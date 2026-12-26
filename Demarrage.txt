@@ -1,4 +1,4 @@
-S-view 1.1.0 pour Windows 10 et 11 x64
+S-view 1.1.1 pour Windows 10 et 11 x64
 Édition de bureau native en C# · .NET Framework 4.8
 
 Démarrage
