@@ -1,5 +1,9 @@
 # Historique de S-view
 
+## [1.1.1](docs/versions/1.1.1.md)
+
+- Import : mise à jour des fiches existantes, dates jj/mm/aaaa et adresses reconnues.
+
 ## [1.1.0](docs/versions/1.1.0.md)
 
 - Mot de passe à l’ouverture, verrouillage automatique et accès mémorisés chiffrés.

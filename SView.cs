@@ -19,8 +19,8 @@ using System.Diagnostics;
 [assembly: AssemblyDescription("Serveurs, clouds, sites et abonnements dans une seule application")]
 [assembly: AssemblyCompany("Armando ANZAN")]
 [assembly: AssemblyCopyright("© 2026 Armando ANZAN")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace SView {
   public sealed class Friendly : Exception { public Friendly(string message):base(message){} }
@@ -72,11 +72,16 @@ namespace SView {
         Directory.CreateDirectory(path);file=Path.Combine(path,"registre.json");
         if(File.Exists(file)) Rows=Read(file,false);
     }
+    // Fichiers préparés à la main : dates françaises et adresse notée au milieu de la description.
+    static void Tidy(Record r){
+        DateTime day;if(DateTime.TryParseExact((r.date??"").Trim(),new[]{"d/M/yyyy","d-M-yyyy","d.M.yyyy"},CultureInfo.InvariantCulture,DateTimeStyles.None,out day))r.date=day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+        var link=Regex.Match(r.plan??"",@"https://[^\s]+");if(String.IsNullOrEmpty(r.web)&&r.type!="vps"&&link.Success)r.web=link.Value;
+    }
     public static List<Record> Read(string path,bool import){
         if(new FileInfo(path).Length>8388608)throw new Friendly("Le registre dépasse 8 Mio.");
         var d=Json.Create().Deserialize<Document>(File.ReadAllText(path,Encoding.UTF8));
         if(d==null||d.version!=1||d.demo||d.records==null||d.records.Count>5000)throw new Friendly("Registre personnel S-view attendu.");
-        foreach(var r in d.records){r.Validate();if(import)r.source="manual";}
+        foreach(var r in d.records){if(import)Tidy(r);r.Validate();if(import)r.source="manual";}
         return d.records;
     }
     public string ToJson(){return Json.Create().Serialize(new{version=1,demo=false,records=Rows.Select(r=>new{r.id,r.name,r.type,r.plan,r.date,r.mode,r.user,r.host,r.port,r.source,r.provider,r.files,r.web,r.shell,r.key})});}
@@ -90,14 +95,33 @@ namespace SView {
            if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
         }catch{Rows=old;throw;}
     }
-    public int Import(string path){
-        var list=Rows.ToList();
+    /// Fiches du fichier qui existent déjà et apportent une information différente.
+    public int Differences(string path){return Read(path,true).Count(r=>{var o=Same(Rows,r);return o!=null&&Text(Update(o,r))!=Text(o);});}
+    static Record Same(List<Record> list,Record r){
+        return list.FirstOrDefault(q=>q.id==r.id&&q.type==r.type)??list.FirstOrDefault(q=>q.type==r.type&&String.Equals(q.name,r.name,StringComparison.OrdinalIgnoreCase));
+    }
+    static string Text(Record r){return Json.Create().Serialize(r);}
+    // Les valeurs du fichier remplacent celles de la fiche. Un champ vide dans le fichier ne supprime rien.
+    static Record Update(Record old,Record r){
+        var v=Json.Create().Deserialize<Record>(Text(old));
+        v.name=r.name;if(r.plan!="")v.plan=r.plan;if(r.provider!="")v.provider=r.provider;if(r.files!="")v.files=r.files;if(r.web!="")v.web=r.web;
+        if(r.mode!="unknown")v.mode=r.mode;if(r.date!=""&&r.date!=v.date){v.date=r.date;v.source="manual";}
+        if(r.host!=""){v.host=r.host;v.user=r.user;v.port=r.port;}
+        if(r.shell!="")v.shell=r.shell;if(r.key!="")v.key=r.key;
+        v.Validate();return v;
+    }
+    public int Import(string path,bool update=false){
+        var list=Rows.ToList();int added=0;
         foreach(var r in Read(path,true)){
-           if(list.Any(q=>q.type==r.type&&String.Equals(q.name,r.name,StringComparison.OrdinalIgnoreCase)))continue;
+           var old=Same(list,r);
+           if(old!=null){
+             if(update){var v=Update(old,r);if(!list.Any(q=>q!=old&&q.type==v.type&&String.Equals(q.name,v.name,StringComparison.OrdinalIgnoreCase)))list[list.IndexOf(old)]=v;}
+             continue;
+           }
            if(list.Any(q=>q.id==r.id))r.id=Guid.NewGuid().ToString();
-           list.Add(r);
+           list.Add(r);added++;
         }
-        int count=list.Count-Rows.Count;Save(list);return count;
+        Save(list);return added;
     }
     public void Write(Record updated,Record previous){
         updated.Validate();

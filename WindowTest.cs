@@ -172,6 +172,12 @@ public class WindowTest {
     if(db.Rows.Count!=3||db.Rows[0].name!=r.name||db.Rows[0].provider!="Hébergeur"||db.Rows[0].files!="/srv/test"||db.Rows[2].web!="https://cloud.example/"||db.Rows[2].plan!="")throw new Exception("Record error");
     var transfer=new Inventory(Path.Combine(where,"other"));
     if(transfer.Import(Path.Combine(where,"registre.json"))!=3||transfer.Import(Path.Combine(where,"registre.json"))!=0)throw new Exception("Import");
+    var mine=Path.Combine(where,"import.json");Func<Record,string> give=x=>{File.WriteAllText(mine,"{\"version\":1,\"demo\":false,\"records\":["+Json.Create().Serialize(x)+"]}");return mine;};
+    var first=transfer.Rows[0];give(new Record{id=first.id,name="Serveur renommé",type="vps",date="19/02/2027",user="suivi",host="192.0.2.1"});
+    Assert(transfer.Differences(mine)==1&&transfer.Import(mine)==0&&transfer.Rows[0].name==first.name,"Import sans mise à jour");
+    Assert(transfer.Import(mine,true)==0&&transfer.Rows.Count==3&&transfer.Rows[0].name=="Serveur renommé"&&transfer.Rows[0].date=="2027-02-19"&&transfer.Rows[0].files=="/srv/test"&&transfer.Differences(mine)==0,"Import avec mise à jour");
+    give(new Record{name="Stockage",type="cloud",plan="Offre L · https://stockage.example · manuel",date="1/1/2027"});
+    Assert(transfer.Import(mine)==1&&transfer.Rows[3].web=="https://stockage.example/"&&transfer.Rows[3].date=="2027-01-01","Import préparé à la main");
     string cal=MainWindow.Calendar(db.Rows);
     if(!cal.Contains("BEGIN:VALARM")||!cal.Contains("20270103"))throw new Exception("Calendrier");
     using(var f=new MainWindow(where)){

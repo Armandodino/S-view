@@ -337,8 +337,10 @@ namespace SView {
 void Import(){
       using(var d=new OpenFileDialog{Title="Importer un registre S-view",Filter="Registre S-view (*.json)|*.json",RestoreDirectory=true}){
         if(d.ShowDialog(this)!=DialogResult.OK)return;
-        int count=inventory.Import(d.FileName);ResetRows();
-        footer.Text=count+" fiche(s) ajoutée(s). Les doublons sont ignorés.";lastSites=DateTime.MinValue;
+        int known=inventory.Differences(d.FileName);
+        bool update=known>0&&MessageBox.Show(this,known+" fiche(s) de ce fichier existent déjà avec des informations différentes. Les mettre à jour ?\n\nNon : seules les nouvelles fiches sont ajoutées.","S-view",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes;
+        int count=inventory.Import(d.FileName,update);ResetRows();
+        footer.Text=count+" fiche(s) ajoutée(s)"+(update?", "+known+" mise(s) à jour.":". Les fiches déjà présentes sont inchangées.");lastSites=DateTime.MinValue;
       }
     }
     static string CalendarText(string s){return s.Replace("\\","\\\\").Replace(",","\\,").Replace(";","\\;");}
