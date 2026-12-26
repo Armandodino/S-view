@@ -115,7 +115,11 @@ namespace SView {
           grid.RowTemplate.Height=Px(44);
           for(int j=0;j<grid.RowCount;j++)grid.Rows[j].Height=Px(44);
           int[] minima=grid.Tag as int[]??new[]{185,87,142};
-          for(int j=0;j<grid.ColumnCount&&j<minima.Length;j++)grid.Columns[j].MinimumWidth=Px(minima[j]);
+          for(int j=0;j<grid.ColumnCount;j++){
+            var col=grid.Columns[j];
+            int title=TextRenderer.MeasureText(col.HeaderText,grid.ColumnHeadersDefaultCellStyle.Font,Size.Empty,TextFormatFlags.NoPadding).Width;
+            col.MinimumWidth=Math.Max(j<minima.Length?Px(minima[j]):0,title+Px(16));
+          }
           grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.None;
           grid.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;
         }

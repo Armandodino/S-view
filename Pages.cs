@@ -131,7 +131,7 @@ namespace SView {
       W.Describe(files,"Choisir les fichiers dont la présence est vérifiée sur ce serveur.");
       net=new Trend(new List<Reading>(),true);res=new Trend(new List<Reading>(),false);Controls.Add(net);Controls.Add(res);
       disks=Table(this,new[]{"Disque","Utilisé"},new[]{42,58},new[]{74,104});
-      procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{98,48,48});
+      procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{102,52,54});
       checks=Table(this,new[]{"Contrôle","État"},new[]{62,38},new[]{100,66});
       empty=UI.Label(this,"Aucun serveur. Cliquez sur « + Serveur » pour ajouter une adresse et un utilisateur SSH.",300,150,560,50,11,false);
       list.SelectionChanged+=delegate{if(list.CurrentRow!=null&&list.CurrentRow.Tag is Record&&list.CurrentRow.Tag!=current)Show((Record)list.CurrentRow.Tag);};
@@ -146,7 +146,7 @@ namespace SView {
       int half=(cw-14)/2,ch=Math.Max(140,Math.Min(240,(h-top)*52/100));
       Put(res,x,top,half,ch);Put(net,x+half+14,top,half,ch);
       int y=top+ch+12,bh=h-y;
-      int mid=Math.Max(214,(cw-20)/3),outer=(cw-20-mid)/2;
+      int mid=Math.Max(232,(cw-20)/3),outer=(cw-20-mid)/2;
       Put(disks,x,y,outer,bh);Put(procs,x+outer+10,y,mid,bh);
       Put(checks,x+outer+mid+20,y,cw-outer-mid-20,bh);
       Put(empty,x,150,cw,60);
