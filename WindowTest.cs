@@ -136,6 +136,8 @@ public class WindowTest {
     Screens();Lws();
     Application.EnableVisualStyles();
     Application.SetCompatibleTextRenderingDefault(false);
+    // Comme dans l’application : la suite d’une action asynchrone revient sur le fil de l’interface.
+    WindowsFormsSynchronizationContext.AutoInstall=false;System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
     var sample=Ssh.ReadMetrics("LWSMETRICS 83241 43 61 0.46\nSVNET 21 4230 579 0\nSVFILE ok\nSVFILE empty\n",2);
     Assert(sample.rx==4230&&sample.tx==579&&sample.cpu==21&&Reading.Status(sample).Contains("fichiers"),"Relevé");
     try{Ssh.Paths("/tmp/name'unsafe");throw new Exception("Chemin invalide");}catch(Friendly){}
