@@ -50,7 +50,7 @@ namespace SView {
       Draw.Card(g,ClientRectangle,20*Math.Max(.6f,Math.Min(Width/400f,Height/200f)),UI.Panel,UI.Line);
       float u=Math.Max(.6f,Math.Min(Width/400f,Height/200f));
       int left=(int)(16*u),right=Width-left,top=(int)(75*u),bottom=Height-(int)(33*u);
-      var colors=new[]{UI.Blue,UI.Good,UI.Alert};
+      var colors=new[]{UI.Good,UI.Blue,UI.Soft};
       var valid=history.Where(p=>p.data!=null).ToArray();
       var m=history.Count==0?null:history.Last().data;
       double max=traffic?Math.Max(1,valid.Select(p=>(double)Math.Max(p.data.rx,p.data.tx)).DefaultIfEmpty(0).Max()):100;
