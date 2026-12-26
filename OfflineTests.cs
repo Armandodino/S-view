@@ -67,7 +67,7 @@ namespace SView {
             Terminal();
             var full=Ssh.ReadMetrics("LWSMETRICS 1 2 3 0.1\nSVNET 1 2 3 4\nSVDISK 91 100 200 /\nSVPROC 1.5 0.2 mon programme\nSVFAIL web.service\nSVCORE 4\n",0);
             Require(full.disks.Count==1&&full.disks[0].percent==91&&full.disks[0].total==204800&&full.processes[0].name=="mon programme"&&full.failed[0]=="web.service"&&full.cores==4);
-            Require(Ssh.Shell(new Record{host="srv.example",user="suivi",shell="root",port=2222,key=@"C:\cles\id"})=="-i \"C:\\cles\\id\" -o ServerAliveInterval=30 -p 2222 -l root -- srv.example");
+            Require(Ssh.Shell(new Record{host="srv.example",user="suivi",shell="root",port=2222,key=@"C:\cles\id"})=="-t -i \"C:\\cles\\id\" -o IdentitiesOnly=yes -o ServerAliveInterval=30 -p 2222 -l root -- srv.example");
             Reject(()=>Ssh.Shell(new Record{host="srv.example",user="suivi",key="a\" -o ProxyCommand=x"}));
             Reject(()=>Ssh.Shell(new Record{host="-oProxyCommand=x",user="suivi"}));
             Require(Sessions.LocalName("a:b?.txt")=="a_b_.txt"&&Sessions.LocalName("CON.txt")=="_CON.txt"&&Sessions.LocalName("..")=="_");

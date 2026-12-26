@@ -13,9 +13,12 @@ namespace SView {
   public sealed class TerminalView : Control,ISelfScaled {
     public readonly Vt Screen=new Vt(100,30);
     readonly object gate=new object();
-    readonly System.Windows.Forms.Timer paint=new System.Windows.Forms.Timer{Interval=30};
+    readonly System.Windows.Forms.Timer paint=new System.Windows.Forms.Timer{Interval=15};
+    // Le curseur clignote au rythme réglé dans Windows, et reste plein pendant la frappe.
+    readonly System.Diagnostics.Stopwatch beat=System.Diagnostics.Stopwatch.StartNew();
+    readonly int rhythm=SystemInformation.CaretBlinkTime;bool lit=true;
     readonly Slider bar=new Slider{Dock=DockStyle.Right,Width=12};
-    Font normal,bold;
+    Font normal,bold,slant;
     Size cell=new Size(8,16);
     int first;            // première ligne affichée
     bool stick=true,dirty,selecting;
@@ -25,7 +28,8 @@ namespace SView {
     string family;
     public string Label="";
     public bool Alive{get;private set;}
-    public Action StateChanged;
+    public Action StateChanged,Again;
+    static float zoom=1;float scale=1;bool refused;int held=-1;Point last=new Point(-1,-1);
     static readonly int[] Dark={0x2b2b2b,0xf08aa0,0x8fd19e,0xd8dc8c,0x7fb4ff,0xd59cf0,0x7fd4d4,0xd6d6d6,0x8a8a8a,0xffa6b8,0xa8e6b4,0xeef0a8,0x9fc8ff,0xe4b5fa,0x9ce6e6,0xffffff};
     static readonly int[] Light={0x1f1f1f,0xa8234f,0x0a6b4b,0x5a6410,0x1a56b8,0x7a3ea1,0x0b6e75,0x6b6b6b,0x555555,0xc22d60,0x12805c,0x66721a,0x2463cc,0x8c4bb8,0x0f7f87,0x2b2b2b};
     public TerminalView(){
@@ -35,17 +39,22 @@ namespace SView {
       Screen.Reply=s=>Send(s);
       Controls.Add(bar);
       bar.Moved=value=>{lock(gate){first=value;stick=first>=Screen.Total-Screen.Rows;}Invalidate();};
-      paint.Tick+=delegate{if(!dirty)return;dirty=false;SyncBar();Invalidate();};
+      paint.Tick+=delegate{
+        bool on=!Screen.Blink||rhythm<=0||beat.ElapsedMilliseconds/Math.Max(1,rhythm)%2==0;
+        if(on!=lit){lit=on;if(Focused)InvalidateCursor();}
+        if(!dirty)return;dirty=false;SyncBar();Invalidate();};
       paint.Start();Rescale(1);
     }
     protected override void Dispose(bool all){
-      if(all){paint.Dispose();if(link!=null)link.Dispose();if(normal!=null){normal.Dispose();bold.Dispose();}}
+      if(all){paint.Dispose();if(link!=null)link.Dispose();if(normal!=null){normal.Dispose();bold.Dispose();slant.Dispose();}}
       base.Dispose(all);
     }
+    void InvalidateCursor(){int y=Screen.Back.Count+Screen.Y-first;Invalidate(new Rectangle(Pad+Screen.X*cell.Width-1,Pad+y*cell.Height-1,cell.Width+2,cell.Height+2));}
     public void Rescale(float factor){
-      var n=new Font(family,14f*factor,FontStyle.Regular,GraphicsUnit.Pixel);var b=new Font(family,14f*factor,FontStyle.Bold,GraphicsUnit.Pixel);
-      if(normal!=null){normal.Dispose();bold.Dispose();}
-      normal=n;bold=b;
+      scale=factor;factor*=zoom;
+      var n=new Font(family,14f*factor,FontStyle.Regular,GraphicsUnit.Pixel);var b=new Font(family,14f*factor,FontStyle.Bold,GraphicsUnit.Pixel);var i=new Font(family,14f*factor,FontStyle.Italic,GraphicsUnit.Pixel);
+      if(normal!=null){normal.Dispose();bold.Dispose();slant.Dispose();}
+      normal=n;bold=b;slant=i;
       var s=TextRenderer.MeasureText(new string('M',40),normal,Size.Empty,Flags);
       cell=new Size(Math.Max(4,(int)Math.Round(s.Width/40f)),Math.Max(8,normal.Height+1));
       Fit();Invalidate();
@@ -70,10 +79,15 @@ namespace SView {
     public void Run(string exe,string arguments){
       Alive=true;
       link=new Pty();
-      link.Received=(data,n)=>{lock(gate)Screen.Feed(data,n);dirty=true;};
+      link.Received=(data,n)=>{
+        lock(gate)Screen.Feed(data,n);dirty=true;
+        if(!refused&&Encoding.ASCII.GetString(data,0,n).Contains("PTY allocation request failed")){
+          refused=true;lock(gate)Screen.Feed("\r\n\x1b[94mCe compte n’a pas droit à un vrai terminal. Cliquez sur « Compte » en haut pour en choisir un autre, par exemple root.\x1b[0m\r\n");
+        }
+      };
       link.Exited=code=>{
         Alive=false;
-        lock(gate)Screen.Feed("\r\n\x1b[0m\x1b[90m[Session terminée"+(code==0?"":", code "+code)+". Cliquez sur « Rouvrir » pour vous reconnecter.]\x1b[0m\r\n");
+        lock(gate)Screen.Feed("\r\n\x1b[0m\x1b[90m[Session terminée"+(code==0?"":", code "+code)+". Appuyez sur Entrée pour vous reconnecter.]\x1b[0m\r\n");
         dirty=true;
         if(IsHandleCreated&&!IsDisposed)try{BeginInvoke((Action)delegate{if(StateChanged!=null)StateChanged();});}catch(InvalidOperationException){}
       };
@@ -83,7 +97,7 @@ namespace SView {
     /// Démonstrations et tests, sans programme lancé.
     public void Show(string text){lock(gate)Screen.Feed(text);dirty=true;}
     public void Send(string text){if(link!=null&&Alive)link.Write(Encoding.UTF8.GetBytes(text));}
-    void Typed(string text){stick=true;selected=false;Send(text);dirty=true;}
+    void Typed(string text){beat.Restart();stick=true;selected=false;Send(text);dirty=true;}
     /// Insère une commande sans la valider : la personne la relit puis appuie sur Entrée.
     public void Insert(string text){Typed(text.Replace("\r","").Replace("\n",""));Focus();}
     public static string Clean(string s,bool bracketed){
@@ -135,6 +149,8 @@ namespace SView {
       if(key==(Keys.Control|Keys.V)||key==(Keys.Control|Keys.Shift|Keys.V)||key==(Keys.Shift|Keys.Insert)){Paste();return true;}
       if(key==(Keys.Shift|Keys.PageUp)){Wheel(Screen.Rows-1);return true;}
       if(key==(Keys.Shift|Keys.PageDown)){Wheel(1-Screen.Rows);return true;}
+      if(!Alive&&key==Keys.Enter&&link!=null&&Again!=null){BeginInvoke(Again);return true;}
+      if(key==(Keys.Control|Keys.D0)||key==(Keys.Control|Keys.NumPad0)){Zoom(0);return true;}
       string s=KeyText(key,Screen.AppCursor);
       if(s!=null){Typed(s);return true;}
       return base.ProcessCmdKey(ref m,key);
@@ -146,23 +162,47 @@ namespace SView {
       Typed((ModifierKeys&(Keys.Alt|Keys.Control))==Keys.Alt?"\x1b"+e.KeyChar:e.KeyChar.ToString());e.Handled=true;
     }
     void Wheel(int lines){lock(gate){int max=Screen.Total-Screen.Rows;first=Math.Max(0,Math.Min(max,first-lines));stick=first>=max;}SyncBar();Invalidate();}
+    void Zoom(int way){zoom=way==0?1:Math.Max(.7f,Math.Min(2.2f,zoom+way*.1f));Rescale(scale);SyncBar();}
+    /// Transmet la souris aux programmes qui la demandent (htop, mc, vim). Maj permet de sélectionner quand même.
+    bool Report(MouseEventArgs e,int button,bool up){
+      if(Screen.Mouse==0||!Screen.MouseSgr||!Alive||(ModifierKeys&Keys.Shift)!=0)return false;
+      var p=Hit(e.Location);int row=p.Y-(Screen.Total-Screen.Rows);if(row<0)return false;
+      Send("\x1b[<"+button+";"+(p.X+1)+";"+(row+1)+(up?"m":"M"));return true;
+    }
+    static int Code(MouseButtons b){return b==MouseButtons.Left?0:b==MouseButtons.Middle?1:2;}
+    /// Double clic : sélectionne le mot, le chemin ou l’adresse sous le pointeur.
+    protected override void OnMouseDoubleClick(MouseEventArgs e){
+      base.OnMouseDoubleClick(e);if(e.Button!=MouseButtons.Left||Screen.Mouse>0&&(ModifierKeys&Keys.Shift)==0)return;
+      var p=Hit(e.Location);
+      lock(gate){
+        var l=Screen.At(p.Y);if(p.X>=l.Length||l[p.X].c==' ')return;
+        int a=p.X,b=p.X;Func<char,bool> part=c=>Char.IsLetterOrDigit(c)||"-_./:~@+%=?&#".IndexOf(c)>=0;
+        if(part(l[p.X].c)){while(a>0&&part(l[a-1].c))a--;while(b<l.Length-1&&part(l[b+1].c))b++;}
+        from=new Point(a,p.Y);to=new Point(b,p.Y);
+      }
+      selected=true;selecting=false;Invalidate();
+    }
     protected override void OnMouseWheel(MouseEventArgs e){
+      if((ModifierKeys&Keys.Control)!=0){Zoom(Math.Sign(e.Delta));return;}
+      if(Report(e,e.Delta>0?64:65,false))return;
       if(Screen.Alternate){string k=KeyText(e.Delta>0?Keys.Up:Keys.Down,Screen.AppCursor);Send(k+k+k);return;}
       Wheel(Math.Sign(e.Delta)*3);
     }
     Point Hit(Point p){return new Point(Math.Max(0,Math.Min(Screen.Cols-1,(p.X-Pad)/cell.Width)),Math.Max(0,Math.Min(Screen.Total-1,first+(p.Y-Pad)/cell.Height)));}
     protected override void OnMouseDown(MouseEventArgs e){
       base.OnMouseDown(e);Focus();
+      if(Report(e,Code(e.Button),false)){held=Code(e.Button);return;}
       if(e.Button==MouseButtons.Left){from=to=Hit(e.Location);selecting=true;selected=false;Invalidate();}
       else if(e.Button==MouseButtons.Right){if(!Copy())Paste();}
     }
     protected override void OnMouseMove(MouseEventArgs e){
       base.OnMouseMove(e);
+      if(Screen.Mouse==3||Screen.Mouse==2&&held>=0){var c=Hit(e.Location);if(c!=last){last=c;Report(e,32+(held<0?3:held),false);}if(held>=0)return;}
       if(!selecting)return;
       var p=Hit(e.Location);if(p!=to){to=p;selected=true;Invalidate();}
     }
-    protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);selecting=false;}
-    protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);Invalidate();}
+    protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);if(held>=0){Report(e,held,true);held=-1;return;}selecting=false;}
+    protected override void OnGotFocus(EventArgs e){base.OnGotFocus(e);beat.Restart();Invalidate();}
     protected override void OnLostFocus(EventArgs e){base.OnLostFocus(e);Invalidate();}
     static Color Rgb(int v){return Color.FromArgb(255,v>>16&255,v>>8&255,v&255);}
     static Color Pick(int v,Color normal){
@@ -195,29 +235,56 @@ namespace SView {
             var box=new Rectangle(Pad+x*cell.Width,Pad+r*cell.Height,(end-x)*cell.Width,cell.Height);
             if(back.ToArgb()!=UI.Term.ToArgb())using(var b=new SolidBrush(back))g.FillRectangle(b,box);
             // Par cellule dès que le caractère sort de l'ASCII : les largeurs restent alignées.
-            var font=(c.style&1)!=0?bold:normal;int start=x;
+            var font=(c.style&1)!=0?bold:(c.style&32)!=0?slant:normal;int start=x;
             var run=new StringBuilder();
             for(int i=x;i<=end;i++){
               bool stop=i==end||line[i].c>126;
               if(stop){
                 if(run.Length>0&&run.ToString().Trim().Length>0)Draw(g,run.ToString(),font,start,r,ink);
                 run.Length=0;
-                if(i<end){Draw(g,line[i].c.ToString(),font,i,r,ink);start=i+1;}
+                if(i<end){if(!Lines(g,line[i].c,i,r,ink))Draw(g,line[i].c.ToString(),font,i,r,ink);start=i+1;}
               }else run.Append(line[i].c);
             }
             if((c.style&2)!=0)using(var p=new Pen(ink))g.DrawLine(p,box.Left,box.Bottom-2,box.Right,box.Bottom-2);
+            if((c.style&16)!=0)using(var p=new Pen(ink))g.DrawLine(p,box.Left,box.Top+box.Height/2,box.Right,box.Top+box.Height/2);
             x=end;
           }
         }
         int cy=Screen.Back.Count+Screen.Y-first;
         if(Screen.CursorVisible&&Alive&&cy>=0&&cy<Screen.Rows){
           var box=new Rectangle(Pad+Screen.X*cell.Width,Pad+cy*cell.Height,cell.Width,cell.Height);
-          if(Focused){
+          if(Focused&&!lit){}
+          else if(Focused&&Screen.Shape>0)using(var b=new SolidBrush(UI.Accent)){
+            int t=Math.Max(2,cell.Width/5);g.FillRectangle(b,Screen.Shape==1?new Rectangle(box.X,box.Bottom-t,box.Width,t):new Rectangle(box.X,box.Y,t,box.Height));
+          }else if(Focused){
             using(var b=new SolidBrush(UI.Accent))g.FillRectangle(b,box);
             char c=Screen.At(first+cy)[Screen.X].c;if(c!=' ')Draw(g,c.ToString(),normal,Screen.X,cy,UI.Term);
           }else using(var p=new Pen(UI.Accent))g.DrawRectangle(p,box.X,box.Y,box.Width-1,box.Height-1);
         }
       }
+    }
+    // Cadres et blocs dessinés trait par trait : les bords se rejoignent d'une ligne à l'autre.
+    const string Frames="─│┌┐└┘├┤┬┴┼═║╔╗╚╝╠╣╦╩╬╭╮╰╯";
+    static readonly int[] Sides={10,5,6,12,3,9,7,13,14,11,15,10,5,6,12,3,9,7,13,14,11,15,6,12,9,3};   // 1 haut, 2 droite, 4 bas, 8 gauche
+    bool Lines(Graphics g,char c,int x,int r,Color ink){
+      var b=new Rectangle(Pad+x*cell.Width,Pad+r*cell.Height,cell.Width,cell.Height);
+      if(c>='▀'&&c<='▓'){
+        using(var f=new SolidBrush(c>='░'?Color.FromArgb(c=='░'?64:c=='▒'?128:192,ink):ink)){
+          if(c=='▀')b.Height/=2;
+          else if(c>='▁'&&c<='█'){int h=(int)Math.Round(b.Height*(c-'▀')/8f);b.Y+=b.Height-h;b.Height=h;}
+          else if(c>='▉'&&c<='▏')b.Width=Math.Max(1,(int)Math.Round(b.Width*('▐'-c)/8f));
+          else if(c=='▐'){b.X+=b.Width/2;b.Width-=b.Width/2;}
+          g.FillRectangle(f,b);
+        }
+        return true;
+      }
+      int n=Frames.IndexOf(c);if(n<0)return false;
+      int s=Sides[n],t=Math.Max(1,cell.Width/8)+(n>=11&&n<=21?1:0),mx=b.X+(b.Width-t)/2,my=b.Y+(b.Height-t)/2;
+      using(var f=new SolidBrush(ink)){
+        if((s&1)!=0)g.FillRectangle(f,mx,b.Y,t,my-b.Y+t);if((s&4)!=0)g.FillRectangle(f,mx,my,t,b.Bottom-my);
+        if((s&8)!=0)g.FillRectangle(f,b.X,my,mx-b.X+t,t);if((s&2)!=0)g.FillRectangle(f,mx,my,b.Right-mx,t);
+      }
+      return true;
     }
     void Draw(Graphics g,string s,Font f,int x,int r,Color ink){TextRenderer.DrawText(g,s,f,new Point(Pad+x*cell.Width,Pad+r*cell.Height),ink,Flags);}
   }

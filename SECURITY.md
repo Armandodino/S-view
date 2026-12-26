@@ -8,6 +8,10 @@ Les clés API et les mots de passe d’application ne sont pas écrits dans le r
 
 Avant de saisir le mot de passe d’application Nextcloud, contrôlez soigneusement le domaine de l’adresse HTTPS. La vérification des sites ouvre leur page publique sans envoyer d’identifiant. Utilisez des comptes à droits limités. Les mesures SSH, la lecture LWS et la vérification des sites consultent seulement. Deux pages agissent sur vos services : **Terminal**, avec tous les droits du compte SSH choisi, et **Cloud**, qui peut envoyer, renommer, supprimer et partager. Chaque suppression et chaque lien public demandent une confirmation. S-view n’enregistre ni ce qui est tapé dans le terminal, ni son affichage. Gardez un compte sans droits pour les mesures et réservez un compte puissant au terminal. La suppression d’une fiche concerne uniquement le registre du poste.
 
+## Mot de passe de S-view
+
+Le mot de passe est facultatif et n’est jamais enregistré. Il est dérivé avec PBKDF2-SHA256 (300 000 tours) et ouvre une clé aléatoire. Cette clé chiffre les accès Nextcloud et LWS placés dans le coffre de Windows (AES-256 et HMAC-SHA256). Supprimer le fichier verrou.json ne donne donc pas accès à ces secrets. Le registre des fiches (noms, adresses, chemins de clés) n’est pas chiffré : protégez aussi votre session Windows. Pendant un verrouillage, les services restent surveillés et les terminaux ouverts restent connectés.
+
 ## Mises à jour
 
 Le client utilise l’API publique de GitHub via HTTPS. Les requêtes de mise à jour transmettent l’adresse IP réseau et une identification de la version de S-view. Elles n’incluent ni le registre, ni les identifiants LWS ou Nextcloud. Décochez la recherche automatique pour limiter les requêtes aux vérifications manuelles.

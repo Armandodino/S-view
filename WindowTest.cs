@@ -78,7 +78,62 @@ public class WindowTest {
     try{return Test();}
     catch(Exception e){Console.Error.WriteLine(e.ToString());return 1;}
   }
+  static void Wait(Func<bool> done,string what){var s=System.Diagnostics.Stopwatch.StartNew();while(!done()){Application.DoEvents();System.Threading.Thread.Sleep(10);Assert(s.ElapsedMilliseconds<30000,"Attente : "+what);}}
+  static void Click(Control c){typeof(Control).GetMethod("OnClick",Hidden).Invoke(c,new object[]{EventArgs.Empty});Application.DoEvents();}
+  // Chaque page et chaque îlot de la barre du bas gardent la taille de la fenêtre.
+  static void Steady(MainWindow f){
+    foreach(var wanted in new[]{new Size(1260,780),new Size(1400,800)}){
+      f.ClientSize=wanted;Application.DoEvents();var size=f.Size;var at=f.Location;float factor=f.Factor;
+      foreach(var c in All(f).Where(c=>c is Island&&c.AccessibleName!="Verrouiller"||c is NavButton).ToArray()){
+        for(int i=0;i<3;i++)Click(c);
+        Assert(f.Size==size&&f.Location==at&&f.Factor==factor,"Fenêtre redimensionnée par "+c.Text+" : "+size+" / "+f.Size);
+        Layout(f);
+      }
+    }
+  }
+  static void Locks(string folder){
+    var key=Guard.Random(32);byte[] data=System.Text.Encoding.UTF8.GetBytes("accès d’essai"),box=Guard.Seal(key,data);
+    Assert(Guard.Open(key,box).SequenceEqual(data)&&Guard.Open(Guard.Random(32),box)==null&&Guard.Open(null,box)==null,"Chiffrement");
+    for(int i=0;i<box.Length;i+=7){var bad=(byte[])box.Clone();bad[i]^=1;Assert(Guard.Open(key,bad)==null,"Données modifiées acceptées");}
+    try{Directory.CreateDirectory(folder);Guard.Write(folder,"court",key);throw new Exception("Mot de passe trop court accepté");}catch(Friendly){}
+    Guard.Write(folder,"essai-Été-1",key);
+    Assert(Guard.Unlock(folder,"essai-Été-2")==null&&Guard.Unlock(folder,"essai-Été-1").SequenceEqual(key),"Mot de passe");
+    Assert(!File.ReadAllText(Path.Combine(folder,"verrou.json")).Contains("essai"),"Mot de passe écrit sur le disque");
+    using(var f=new MainWindow(folder)){
+      f.ShowInTaskbar=false;f.Opacity=0;f.Show();Application.DoEvents();
+      Func<int> open=()=>f.Controls.Cast<Control>().Count(c=>c.Visible&&!(c is Veil));
+      Assert(open()==0,"Interface visible avant le mot de passe");Scales(f,"verrou");Assert(open()==0,"Interface visible après redimensionnement");
+      var veil=f.Controls.OfType<Veil>().First();var field=All(veil).OfType<TextBox>().First();var go=All(veil).OfType<Button>().First(b=>b.Text=="Déverrouiller");
+      field.Text="faux-mot";go.PerformClick();Wait(()=>veil.Asking,"refus");Assert(open()==0,"Mauvais mot de passe accepté");
+      field.Text="essai-Été-1";go.PerformClick();Wait(()=>!veil.Visible,"ouverture");Assert(open()>3&&f.PageName=="Accueil","Ouverture");Layout(f);
+      f.Go("Paramètres");Dialog(f,"Mot de passe","verrouillage");
+      f.LockNow();Assert(open()==0&&veil.Visible&&field.Text=="","Verrouillage");
+      f.Close();
+    }
+    Vault.Key=null;
+  }
+  static void Lws(){
+    var list=new System.Collections.Generic.List<Record>{
+      new Record{name="VPS FOAD",host="192.0.2.1",user="suivi",shell="root"},new Record{name="Nextcloud",type="cloud",web="https://cloud.example/"},
+      new Record{name="manuel.example",type="domain",date="2030-01-01"}};
+    var vps=Sessions.ParseServers("{\"data\":[{\"vmid\":\"1\",\"name\":\"vps1\",\"commercial_name\":\"VPS KVM L\",\"ipv4\":\"192.0.2.1\",\"expires_at\":\"2027-06-14T00:30:00+02:00\",\"expired\":false},{\"vmid\":\"2\",\"name\":\"vps2\",\"ipv4\":\"192.0.2.9\",\"expires_at\":null}],\"meta\":{}}");
+    Assert(MainWindow.Merge(list,vps)==2&&list[0].date=="2027-06-14"&&list[0].plan=="VPS KVM L"&&list[0].shell=="root"&&list[0].name=="VPS FOAD"&&list[3].name=="vps2","VPS LWS");
+    Assert(MainWindow.Merge(list,vps)==2&&list.Count==4,"Doublon VPS");
+    var rows=Json.Create().Deserialize<Hosting[]>(Json.Create().Serialize(Sessions.ParseHosts("{\"code\":200,\"data\":[{\"domain\":\"cloud.example\",\"date_expiration\":\"2027-09-01\",\"package\":\"Cloud\",\"autorenew\":{\"payment\":\"aucun\"}},{\"domain\":\"manuel.example\",\"date_expiration\":\"2027-02-02\"},{\"domain\":\"neuf.example\",\"date_expiration\":\"2027-03-03\",\"autorenew\":{\"payment\":\"cb\"}}]}")));
+    Assert(MainWindow.Merge(list,rows)==2&&list[1].date=="2027-09-01"&&list[1].mode=="manual"&&list[2].date=="2030-01-01"&&list[4].mode=="auto","Domaines LWS");
+    foreach(string bad in new[]{"","[]","{}","{\"data\":{}}"})try{Sessions.ParseServers(bad);throw new Exception("Réponse VPS invalide acceptée");}catch(Friendly){}
+    for(int i=0;i<40;i++)list.Add(new Record{name="Service (n° "+i+") avec un nom vraiment très long pour la colonne",type="other",plan="Offre \\ spéciale"});
+    File.WriteAllBytes("rapport.pdf",Pdf.Report(list,new DateTime(2026,12,26),r=>"Serveur",r=>"À vérifier"));
+  }
+  static void Screens(){
+    var t=new Vt(20,5);
+    t.Feed("\x1b[5 q");Assert(t.Shape==2&&t.Blink,"Curseur barre");t.Feed("\x1b[2 q");Assert(t.Shape==0&&!t.Blink,"Curseur fixe");
+    t.Feed("\x1b[?1002;1006h");Assert(t.Mouse==2&&t.MouseSgr,"Souris");t.Feed("\x1b[?1002l");Assert(t.Mouse==0,"Souris relâchée");
+    t.Feed("\x1b[3;9mA\x1b[23;29mB");Assert(t.At(t.Back.Count)[0].style==48&&t.At(t.Back.Count)[1].style==0,"Italique et barré");
+    Assert(Ssh.Shell(new Record{host="192.0.2.1",user="suivi",shell="root",key=@"C:\cle"}).StartsWith("-t -i \"C:\\cle\" -o IdentitiesOnly=yes"),"Commande SSH");
+  }
   static int Test(){
+    Screens();Lws();
     Application.EnableVisualStyles();
     Application.SetCompatibleTextRenderingDefault(false);
     var sample=Ssh.ReadMetrics("LWSMETRICS 83241 43 61 0.46\nSVNET 21 4230 579 0\nSVFILE ok\nSVFILE empty\n",2);
@@ -124,13 +179,14 @@ public class WindowTest {
         f.Go(name);Application.DoEvents();Scales(f,"page-"+name);
         f.ClientSize=new Size(940,560);Layout(f);f.ClientSize=new Size(1260,780);
       }
+      Steady(f);
       bool light=UI.IsLight;
       f.SetTheme(light?"dark":"light");Assert(UI.IsLight!=light&&f.BackColor==UI.Bg,"Thème");
       foreach(var c in All(f).Where(c=>c is Label))Assert(c.ForeColor==UI.Ink||c.ForeColor==UI.Soft||c.ForeColor==UI.OnAccent||c.ForeColor==UI.Alert||c.ForeColor==UI.Good,"Couleur oubliée "+c.Text);
       f.Go("Accueil");f.SetTheme(light?"light":"dark");Assert(UI.IsLight==light&&f.BackColor==UI.Bg,"Retour du thème");
       f.Go("Abonnements");Dialog(f,"Ajouter","fiche");
       f.Go("Paramètres");Dialog(f,"Mises à jour","versions");Dialog(f,"Aide","aide");Dialog(f,"Modifier","lws");
-      f.Go("Cloud");Dialog(f,"Connecter","cloud");
+      f.Go("Cloud");Dialog(f,"Connecter","cloud");f.Go("Terminal");Dialog(f,"Compte","compte");
       f.Go("Serveurs");Dialog(f,"Contrôles","controles");
       f.Go("Abonnements");
       var b=All(f).OfType<TextBox>().First();b.Text="Nextcloud";Application.DoEvents();if(f.Count!=1)throw new Exception("Recherche");
@@ -144,9 +200,10 @@ public class WindowTest {
       go.PerformClick();Application.DoEvents();
       Assert(f.IsDisposed&&typeof(UpdateManager).GetField("pending",Hidden).GetValue(null)!=null,"Mise à jour en un clic");
     }
+    Locks(Path.Combine(where,"lock"));
     using(var blank=new MainWindow(Path.Combine(where,"empty"))){
       blank.ShowInTaskbar=false;blank.Opacity=0;blank.Show();Scales(blank,"vide");Shot(blank,"accueil");blank.Close();
     }
-    Console.WriteLine("OK - 100/125/150/175/200 %, 7 pages, 7 dialogues, thèmes, vide, fenêtre native, lecture et enregistrement, import, doublons, recherche et rappels.");return 0;
+    Console.WriteLine("OK - 100/125/150/175/200 %, 7 pages, 9 dialogues, verrouillage, LWS, rapport, thèmes, vide, fenêtre native, lecture et enregistrement, import, doublons, recherche et rappels.");return 0;
   }
 }

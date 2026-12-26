@@ -19,8 +19,8 @@ using System.Diagnostics;
 [assembly: AssemblyDescription("Serveurs, clouds, sites et abonnements dans une seule application")]
 [assembly: AssemblyCompany("Armando ANZAN")]
 [assembly: AssemblyCopyright("© 2026 Armando ANZAN")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace SView {
   public sealed class Friendly : Exception { public Friendly(string message):base(message){} }
@@ -57,7 +57,7 @@ namespace SView {
     }
   }
   public class Preferences {
-    public bool sites=true,servers=true,notify=true;public string theme="auto";
+    public bool sites=true,servers=true,notify=true,lockSession=true,lockAsked;public int lockIdle=15;public string theme="auto";
     public static Preferences Load(string path){
       try{return Json.Create().Deserialize<Preferences>(File.ReadAllText(Path.Combine(path,"reglages.json"),Encoding.UTF8))??new Preferences();}
       catch(Exception e){if(e is IOException||e is UnauthorizedAccessException||e is ArgumentException||e is InvalidOperationException)return new Preferences();throw;}
@@ -250,6 +250,7 @@ public sealed class SearchBox : TextBox {
   public sealed class Metrics {public int ram,disk,cpu;public long rx,tx,errors,received,sent,lost;public double stamp;public string[] files=new string[0],failed=new string[0];public int cores;public List<Disk> disks=new List<Disk>();public List<Process1> processes=new List<Process1>();public long uptime;public double load;}
   public sealed class Disk {public int percent;public long used,total;public string path;}
   public sealed class Process1 {public string cpu,ram,name;}
-  public sealed class Hosting {public string domain,package,date_expiration;}
+  public sealed class Hosting {public string domain,package,date_expiration,renew;}
+  public sealed class Vps {public string name="",plan="",ip="",date="";}
   public sealed class Folder {public long? used,free;public List<Sessions.Entry> entries;}
 }

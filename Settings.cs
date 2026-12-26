@@ -88,6 +88,9 @@ namespace SView {
         if(IsDisposed)return;
         var saved=Vault.Read("lws",LwsAddress);
         if(saved!=null)await SyncLws(saved,false);
+        if(IsDisposed)return;
+        var vps=Vault.Read("lws-vps",KvmAddress);
+        if(vps!=null)await SyncVps(vps.key);
         foreach(var r in inventory.Rows.Where(x=>x.type=="cloud"&&!sessions.Has(x.id)).ToArray()){
           if(IsDisposed)return;
           if(CloudLogin(r)!=null)try{await ReadFolder(r,new string[0]);}catch(Friendly e){measures[r.id]=e.Message;}
@@ -155,27 +158,40 @@ namespace SView {
       RefreshRows();footer.Text="Cloud connecté.";return true;
     }
     void ConnectLws(){
-      using(var d=UI.Popup("Connecter LWS",426)){
-        var state=UI.Label(d,"Utilisez votre numéro client sans LWS- et votre clé API de production, depuis une adresse IP autorisée.",24,55,460,62,10,false);
-        var known=Vault.Read("lws",LwsAddress);
-        UI.Label(d,"Numéro client LWS",24,130,460,23,10,false);var user=UI.Input(d,known==null?"":known.user,24,156,461);
-        UI.Label(d,known==null?"Clé API LWS":"Clé API LWS (vide : garder l’actuelle)",24,200,460,23,10,false);var key=UI.Input(d,"",24,226,461);key.UseSystemPasswordChar=true;
-        d.Describe(user,"Numéro de compte LWS sans le préfixe LWS-.");
-        d.Describe(key,"Clé API du compte LWS, créée dans votre espace client.");
-        var keep=Check(d,"Mémoriser dans le coffre de Windows",true,24,276,400);
-        d.Describe(keep,"La clé est chiffrée par Windows pour votre compte. Décochez pour la garder seulement jusqu’à la fermeture.");
+      using(var d=UI.Popup("Connecter LWS",600)){
+        var state=UI.Label(d,"Deux clés, à créer dans votre espace LWS. Vous pouvez n’en remplir qu’une. Votre mot de passe LWS n’est jamais demandé.",24,55,460,48,10,false);
+        var known=Vault.Read("lws",LwsAddress);var knownVps=Vault.Read("lws-vps",KvmAddress);
+        UI.Label(d,"VPS",24,110,200,26,11.5f,true);
+        UI.Label(d,knownVps==null?"Clé API du panel VPS, en lecture seule":"Clé API du panel VPS (vide : garder l’actuelle)",24,138,460,22,10,false);
+        var token=UI.Input(d,"",24,162,310);token.UseSystemPasswordChar=true;
+        d.Describe(token,"Page API / MCP du panel VPS. Choisissez le niveau « lecture seule » et autorisez votre adresse IP.");
+        UI.Button(d,"Créer la clé",345,161,140,()=>OpenSite(KvmAddress+"kvm/api"));
+        UI.Label(d,"Domaines et hébergements",24,216,300,26,11.5f,true);
+        UI.Label(d,"Numéro client",24,244,156,22,10,false);var user=UI.Input(d,known==null?"":known.user,24,268,150);
+        UI.Label(d,known==null?"Clé API de production":"Clé API (vide : garder l’actuelle)",190,244,290,22,10,false);var key=UI.Input(d,"",190,268,295);key.UseSystemPasswordChar=true;
+        d.Describe(user,"Numéro de compte LWS, sans le préfixe LWS-.");
+        d.Describe(key,"Page Api LWS de votre espace client : cliquez sur votre numéro LWS en haut à droite.");
+        UI.Button(d,"Ouvrir l’espace client",24,314,200,()=>OpenSite("https://panel.lws.fr/"));
+        UI.Label(d,"LWS n’accepte que les adresses Internet autorisées. Ajoutez la vôtre sur les deux pages. Si votre connexion change d’adresse, il faudra l’ajouter aussi.",24,366,460,66,9.7f,false);
+        var keep=Check(d,"Mémoriser dans le coffre de Windows",true,24,442,400);
+        d.Describe(keep,"Les clés sont chiffrées pour votre compte Windows. Décochez pour les garder seulement jusqu’à la fermeture.");
         Button go=null;
-        go=UI.Button(d,"Connexion",357,367,128,async delegate{
+        go=UI.Button(d,"Connexion",357,541,128,async delegate{
           go.Enabled=false;state.ForeColor=UI.Soft;state.Text="Connexion en cours…";
           try{
-            string secret=key.Text!=""?key.Text:known!=null?known.key:"";
-            if(secret=="")throw new Friendly("Saisissez la clé API.");
-            var a=new Login{user=user.Text.Trim(),key=secret,url=LwsAddress};
-            string problem=await SyncLws(a,false);
-            if(d.IsDisposed||IsDisposed)return;
-            if(problem!=null)throw new Friendly(problem);
-            key.Clear();
-            if(keep.Checked)Vault.Write("lws",a);else Vault.Delete("lws");
+            string secret=key.Text!=""?key.Text.Trim():known!=null&&user.Text.Trim()==known.user?known.key:"",vps=token.Text!=""?token.Text.Trim():knownVps!=null?knownVps.key:"";
+            if(secret==""&&vps=="")throw new Friendly("Saisissez au moins une des deux clés.");
+            if(vps!=""){
+              string problem=await SyncVps(vps);if(d.IsDisposed||IsDisposed)return;
+              if(problem!=null)throw new Friendly("VPS : "+problem);
+              if(keep.Checked)Vault.Write("lws-vps",new Login{user="vps",key=vps,url=KvmAddress});else Vault.Delete("lws-vps");
+            }
+            if(secret!=""){
+              var a=new Login{user=user.Text.Trim(),key=secret,url=LwsAddress};
+              string problem=await SyncLws(a,false);if(d.IsDisposed||IsDisposed)return;
+              if(problem!=null)throw new Friendly("Domaines : "+problem);
+              if(keep.Checked)Vault.Write("lws",a);else Vault.Delete("lws");
+            }
             d.Close();
           }catch(Exception e){if(!d.IsDisposed){state.ForeColor=UI.Alert;state.Text=Reason(e);go.Enabled=true;}}
         },true);
@@ -189,7 +205,7 @@ namespace SView {
   }
   public partial class MainWindow {
     public sealed class SettingsPage : Page {
-      readonly DataGridView table;readonly Label note,look,auto,about,credits;readonly ComboBox theme;readonly CheckBox sites,servers,notify;readonly Button[] left;readonly Button addCloud,addServer,site,help;bool filling;
+      readonly DataGridView table;readonly Label note,look,auto,about,credits;readonly ComboBox theme;readonly CheckBox sites,servers,notify;readonly Button[] left;readonly Button addCloud,addServer,site,help,password,lockNow;bool filling;
       public SettingsPage(MainWindow w):base(w,"Paramètres","Connexions, apparence et contrôles automatiques."){
         table=Table(this,new[]{"Connexion","Type","État"},new[]{40,20,40},new[]{140,90,140});
         note=UI.Label(this,"Les mots de passe mémorisés sont dans le coffre de Windows, jamais dans le registre.",28,0,632,26,10,false);
@@ -207,6 +223,8 @@ namespace SView {
         W.Describe(sites,"Ouvre la page publique de chaque fiche avec une adresse. Aucun identifiant n’est envoyé.");
         W.Describe(servers,"Relevé SSH en lecture seule avec votre clé.");
         EventHandler change=delegate{if(!filling)Save();};sites.CheckedChanged+=change;servers.CheckedChanged+=change;notify.CheckedChanged+=change;
+        password=UI.Button(this,"Mot de passe",0,0,130,W.SetPassword);lockNow=UI.Button(this,"Verrouiller",0,0,120,W.LockNow);
+        W.Describe(password,"Protéger S-view par un mot de passe, demandé à l’ouverture et après un verrouillage.");
         about=UI.Label(this,"À propos",0,0,300,28,12,true);
         credits=UI.Label(this,"S-view "+MainWindow.Current.ToString(3)+"\nConçu et développé par Armando ANZAN\n© 2026 Armando ANZAN",0,0,420,66,10,false);
         site=UI.Button(this,"Page du projet",0,0,130,()=>MainWindow.OpenSite("https://github.com/"+UpdateManager.Source));
@@ -219,7 +237,7 @@ namespace SView {
         Put(addServer,w-28-110,y,110,36);Put(addCloud,w-28-110-108,y,98,36);
         y+=40;Put(note,30,y,w-58,26);y+=32;
         int half=(w-56-24)/2,r=28+half+24;
-        Put(auto,28,y,half,26);Put(sites,28,y+30,half,28);Put(servers,28,y+62,half,28);Put(notify,28,y+94,half,28);
+        Put(auto,28,y,half,26);Put(sites,28,y+30,half,28);Put(servers,28,y+62,half,28);Put(notify,28,y+94,half,28);Put(password,28,y+130,134,34);Put(lockNow,170,y+130,116,34);
         Put(look,r,y,120,26);Put(theme,r+124,y-3,Math.Min(200,half-124),32);
         Put(about,r,y+36,half,26);Put(credits,r,y+64,half,62);
         Put(W.updates,r,y+130,120,34);Put(site,r+128,y+130,120,34);Put(help,r+256,y+130,60,34);
@@ -228,7 +246,8 @@ namespace SView {
       public override void Arrive(){
         filling=true;var p=W.Prefs;sites.Checked=p.sites;servers.Checked=p.servers;notify.Checked=p.notify;theme.SelectedIndex=p.theme=="light"?1:p.theme=="dark"?2:0;filling=false;
         int at=table.CurrentRow==null?0:table.CurrentRow.Index;table.Rows.Clear();
-        table.Rows.Add("Compte LWS","Hébergeur",W.hasLws?"Connecté":Vault.Read("lws",LwsAddress)!=null?"Mémorisé":"À configurer");
+        lockNow.Enabled=Guard.Exists(W.folder);
+        table.Rows.Add("Compte LWS","Hébergeur",W.hasLws||W.hasKvm?"Connecté":Vault.Read("lws",LwsAddress)!=null||Vault.Read("lws-vps",KvmAddress)!=null?"Mémorisé":"À configurer");
         foreach(var r in W.Records.Where(x=>x.type=="vps"||x.type=="cloud").OrderBy(x=>x.type).ThenBy(x=>x.name)){
           string s=r.type=="cloud"?(W.sessions.Has(r.id)?"Connecté":W.CloudLogin(r)!=null?"Mémorisé":"À configurer"):r.host==""?"À configurer":W.State(r)??"Non testé";
           table.Rows[table.Rows.Add(r.name,r.type=="cloud"?"Cloud":"Serveur",s)].Tag=r;
@@ -244,7 +263,7 @@ namespace SView {
       void Forget(){
         var r=Current();note.ForeColor=UI.Soft;
         if(r!=null&&r.type=="vps"){note.Text="Ce serveur utilise une clé SSH. S-view n’enregistre aucun mot de passe pour lui.";return;}
-        string key=r==null?"lws":r.id;Vault.Delete(key);W.sessions.Disconnect(key);W.spaces.Remove(key);if(r==null)W.hasLws=false;
+        string key=r==null?"lws":r.id;Vault.Delete(key);W.sessions.Disconnect(key);W.spaces.Remove(key);if(r==null){W.hasLws=W.hasKvm=false;W.kvm=null;Vault.Delete("lws-vps");}
         note.Text="Accès oublié sur cet ordinateur. La fiche est conservée.";Arrive();
       }
       async Task Test(){
@@ -252,9 +271,10 @@ namespace SView {
         var r=Current();left[1].Enabled=false;note.ForeColor=UI.Soft;note.Text="Test en cours…";string result;bool good=true;
         try{
           if(r==null){
-            var a=Vault.Read("lws",LwsAddress);
-            if(a==null&&!W.hasLws)throw new Friendly("Configurez d’abord le compte LWS.");
-            string problem=await W.SyncLws(a,false);if(problem!=null)throw new Friendly(problem);
+            var a=Vault.Read("lws",LwsAddress);var b=Vault.Read("lws-vps",KvmAddress);
+            if(a==null&&!W.hasLws&&b==null&&!W.hasKvm)throw new Friendly("Configurez d’abord le compte LWS.");
+            string problem=a!=null||W.hasLws?await W.SyncLws(a,false):null;if(problem!=null)throw new Friendly("Domaines : "+problem);
+            if(b!=null||W.hasKvm)problem=await W.SyncVps(b==null?null:b.key);if(problem!=null)throw new Friendly("VPS : "+problem);
             result="Compte LWS : connexion réussie.";
           }else if(r.type=="cloud"){
             var f=await W.ReadFolder(r,new string[0]);
