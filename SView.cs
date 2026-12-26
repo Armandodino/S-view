@@ -19,8 +19,8 @@ using System.Diagnostics;
 [assembly: AssemblyDescription("Serveurs, clouds, sites et abonnements dans une seule application")]
 [assembly: AssemblyCompany("Armando ANZAN")]
 [assembly: AssemblyCopyright("© 2026 Armando ANZAN")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 namespace SView {
   public sealed class Friendly : Exception { public Friendly(string message):base(message){} }
@@ -232,7 +232,7 @@ public sealed class SearchBox : TextBox {
       w.CancelButton=Button(w,"Annuler",244,h-59,103,w.Close);return w;
     }
     public static DataGridView Table(Control p,int x,int y,int width,int height,string[] fields,int[] widths){
-      var v=new DataGridView{Location=new Point(x,y),Size=new Size(width,height),ScrollBars=ScrollBars.Vertical,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
+      var v=new DataGridView{Location=new Point(x,y),Size=new Size(width,height),ScrollBars=ScrollBars.Both,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
         AllowUserToResizeColumns=false,BackgroundColor=Panel,BorderStyle=BorderStyle.None,GridColor=Line,RowHeadersVisible=false,MultiSelect=false,
         CellBorderStyle=DataGridViewCellBorderStyle.None,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,
         SelectionMode=DataGridViewSelectionMode.FullRowSelect,EnableHeadersVisualStyles=false,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,

@@ -1,6 +1,6 @@
 # S-view
 
-**Vos serveurs, vos clouds, vos sites et vos abonnements dans une seule application Windows.** Le S de S-view signifie « serveurs ».
+S-view est une application Windows qui réunit la supervision des serveurs Linux, la disponibilité des sites web, la gestion des fichiers cloud et le suivi des abonnements. Elle signale les incidents et les retours à la normale, quel que soit l’hébergeur. Le S de S-view signifie « serveurs ».
 
 Conçu et développé par **Armando ANZAN**.
 
@@ -10,7 +10,7 @@ Conçu et développé par **Armando ANZAN**.
 
 ## Installation
 
-Téléchargez **S-view-Setup-x64.exe** dans les [versions de S-view](https://github.com/Armandodino/S-view/releases/latest). Fermez S-view, lancez le programme puis ouvrez S-view depuis le menu Démarrer. Windows 10 ou 11 x64 et .NET Framework 4.8 sont nécessaires. L’installation s’effectue pour votre compte Windows.
+Téléchargez **S-view-Setup-x64.exe** dans les [versions de S-view](https://github.com/Armandodino/S-view/releases/latest). Quittez S-view depuis son icône près de l’horloge, lancez le programme puis ouvrez S-view depuis le menu Démarrer. Windows 10 ou 11 x64 et .NET Framework 4.8 sont nécessaires. L’installation s’effectue pour votre compte Windows.
 
 Si vous utilisez la version 0.1, installez la version actuelle par-dessus. Depuis 0.2.0, utilisez **Mises à jour → Vérifier → Installer**. Aucune désinstallation préalable n’est nécessaire. Le registre reste dans `%LOCALAPPDATA%\S-view\Registre\registre.json`. Pour conserver une copie, utilisez **Exporter**.
 
@@ -50,7 +50,7 @@ Le débit réseau additionne les interfaces hors boucle locale, il est indicatif
 
 S-view vérifie par défaut les versions stables de [Armandodino/S-view](https://github.com/Armandodino/S-view) à l’ouverture, puis toutes les 30 minutes. Une notification Windows et un bouton vert en haut de S-view signalent une version prête. Un clic sur l’un ou l’autre suffit : S-view se ferme, s’installe et se rouvre. 
 
-La croix masque S-view près de l’horloge Windows. Les contrôles et notifications activés dans Paramètres continuent pendant la session, ordinateur éveillé et connecté. Double-cliquez sur l’icône ou relancez le raccourci pour revenir. Si un mot de passe est configuré, déverrouillez S-view au démarrage pour lancer les contrôles. La fenêtre se verrouille aussi quand vous la masquez. Pour arrêter la surveillance, faites un clic droit sur l’icône puis choisissez « Quitter S-view ». Après un redémarrage, relancez S-view.
+La croix masque S-view près de l’horloge Windows. Les contrôles et notifications activés dans Paramètres continuent pendant la session, ordinateur éveillé et connecté. Double-cliquez sur l’icône ou relancez le raccourci pour revenir. Si un mot de passe est configuré, la fenêtre se verrouille quand vous la masquez. Pour arrêter la surveillance, faites un clic droit sur l’icône puis choisissez « Quitter S-view ». Après installation, S-view démarre en arrière-plan à l’ouverture de votre session Windows. Les contrôles SSH et web activés fonctionnent même si l’interface est verrouillée. Le déverrouillage reste nécessaire pour les accès chiffrés, notamment LWS et le cloud. Pour désactiver le lancement automatique, désactivez S-view dans les applications de démarrage de Windows. La version portable ne crée aucun raccourci de démarrage.
 
  Pour installer sans intervention lors des prochaines publications, ouvrez **Mises à jour**, cliquez sur **Vérifier**, contrôlez le nom du dépôt puis cochez **Installer en quittant S-view**. La case est disponible une fois le dépôt identifié. Dans ce cas, S-view ne se rouvre pas tout seul.
 

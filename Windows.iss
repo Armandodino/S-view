@@ -1,5 +1,5 @@
 #define Product "S-view"
-#define Version "1.2.0"
+#define Version "1.3.0"
 [Setup]
 AppId={{2C62E877-0A0F-4104-8816-93F11ACF72B9}
 AppName={#Product}
@@ -44,7 +44,7 @@ CreateUninstallRegKey=not Portable
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Messages]
 WelcomeLabel1=Installation de S-view
-WelcomeLabel2=Suivez vos abonnements, vos serveurs Linux et vos sauvegardes WebDAV.%n%nFermez S-view avant de continuer. Le registre existant est conservé. Aucun identifiant de service ne sera demandé.
+WelcomeLabel2=Suivez vos abonnements, vos serveurs Linux et vos sauvegardes WebDAV.%n%nQuittez S-view depuis son icône près de l’horloge avant de continuer. Le registre existant est conservé. Aucun identifiant de service ne sera demandé.
 FinishedHeadingLabel=S-view est installé
 FinishedLabel=Cliquez sur « Terminer » pour démarrer. Dans S-view, ouvrez « Aide » pour consulter le guide et « Mises à jour » pour configurer les prochaines installations.
 [Tasks]
@@ -53,6 +53,7 @@ Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDesc
 Source: "native\S-view.exe"; DestDir: "{app}"; Flags: replacesameversion
 Source: "Demarrage.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
+Name: "{userstartup}\S-view"; Filename: "{app}\S-view.exe"; Parameters: "--background"; WorkingDir: "{app}"; Check: not Portable
 Name: "{userprograms}\S-view"; Filename: "{app}\S-view.exe"; WorkingDir: "{app}"; Check: not Portable
 Name: "{userdesktop}\S-view"; Filename: "{app}\S-view.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not Portable
 [Run]

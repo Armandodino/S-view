@@ -160,7 +160,10 @@ namespace SView {
         }
       }
       Cover(false);RefreshRows();page.Arrive();
-      if(Live&&!Guard.Exists(folder)&&!prefs.lockAsked){prefs.lockAsked=true;SavePrefs();BeginInvoke((Action)SetPassword);}
+      OfferPassword();
+    }
+    void OfferPassword(){
+      if(Live&&Visible&&!covered&&!Guard.Exists(folder)&&!prefs.lockAsked){prefs.lockAsked=true;SavePrefs();BeginInvoke((Action)SetPassword);}
     }
     public void LockNow(){
       if(covered)return;

@@ -41,7 +41,7 @@ namespace SView {
     readonly bool traffic;
     public string Title="";
     public Trend(List<Reading> points,bool network){
-      history=points;traffic=network;DoubleBuffered=true;BackColor=UI.Panel;Font=UI.Font(9.6f);
+      history=points;traffic=network;DoubleBuffered=true;ResizeRedraw=true;BackColor=UI.Panel;Font=UI.Font(9.6f);
     }
     protected override void OnPaint(PaintEventArgs e){
       base.OnPaint(e);

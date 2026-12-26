@@ -185,7 +185,14 @@ public class WindowTest {
       Application.DoEvents();if(f.Count!=3||f.Text!="S-view"||f.PageName!="Accueil")throw new Exception("UI");
       foreach(var name in new[]{"Accueil","Serveurs","Terminal","Cloud","Sites","Abonnements","Paramètres"}){
         f.Go(name);Application.DoEvents();Scales(f,"page-"+name);
-        f.ClientSize=new Size(940,560);Layout(f);f.ClientSize=new Size(1260,780);
+        foreach(var size in new[]{new Size(940,560),new Size(1250,630),new Size(1000,720),new Size(1440,850),new Size(941,561),new Size(1260,780)}){
+          f.ClientSize=size;Application.DoEvents();Layout(f);
+          Assert(All(f).OfType<Island>().Count(i=>i.Visible)==5,"Indicateurs masqués "+name);
+          if(name=="Serveurs")Assert(All(f).OfType<DataGridView>().Count(i=>i.Visible)==4,"Tableau serveur masqué");
+        }
+        f.WindowState=FormWindowState.Minimized;Application.DoEvents();
+        f.WindowState=FormWindowState.Maximized;Application.DoEvents();Layout(f);
+        f.WindowState=FormWindowState.Normal;Application.DoEvents();Layout(f);
       }
       Steady(f);
       bool light=UI.IsLight;
@@ -207,6 +214,13 @@ public class WindowTest {
       Assert(go.Visible&&TextRenderer.MeasureText(go.Text,go.Font).Width<go.Width,"Bouton de mise à jour");
       go.PerformClick();Application.DoEvents();
       Assert(f.IsDisposed&&typeof(UpdateManager).GetField("pending",Hidden).GetValue(null)!=null,"Mise à jour en un clic");
+    }
+    using(var quiet=new MainWindow(where,false,true)){
+      quiet.Show();Application.DoEvents();
+      Assert(!quiet.Visible&&!quiet.ShowInTaskbar&&!quiet.IsDisposed,"Démarrage discret");
+      typeof(MainWindow).GetMethod("RestoreWindow",Hidden).Invoke(quiet,null);
+      Assert(quiet.Visible&&quiet.ShowInTaskbar&&quiet.Opacity==1,"Retour depuis le démarrage discret");
+      Layout(quiet);quiet.Close();
     }
     Locks(Path.Combine(where,"lock"));
     using(var blank=new MainWindow(Path.Combine(where,"empty"))){

@@ -15,7 +15,7 @@ namespace SView {
     protected readonly MainWindow W;
     readonly Label subtitleLabel,titleLabel;
     protected void Title(string a,string b){titleLabel.Text=a;subtitleLabel.Text=b;}
-    public void Compose(int w,int h){Put(titleLabel,28,14,w-56,38);Put(subtitleLabel,29,53,w-57,24);Arrange(w,h);}
+    public void Compose(int w,int h){Put(titleLabel,28,14,w-326,38);Put(subtitleLabel,29,53,w-57,24);Arrange(w,h);}
     protected Page(MainWindow w,string title,string subtitle){
       W=w;BackColor=UI.Bg;Visible=false;SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);Name=title;
       titleLabel=UI.Label(this,title,28,14,420,38,19,true);
@@ -44,7 +44,7 @@ namespace SView {
     protected override void OnPaint(PaintEventArgs e){
       var g=e.Graphics;g.Clear(Draw.Behind(this));Draw.Card(g,ClientRectangle,20*u,UI.Panel,UI.Line);
       int left=(int)(16*u),right=Width-left,top=(int)(54*u),bottom=Height-(int)(32*u);
-      using(var h=UI.Font(11,true,u))TextRenderer.DrawText(g,Text==""?"Temps de réponse":Text,h,new Rectangle(left,(int)(12*u),right-left,(int)(24*u)),UI.Ink,TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+      using(var h=UI.Font(11,true,u))TextRenderer.DrawText(g,Text==""?"Temps de réponse":Text,h,new Rectangle(left,(int)(12*u),right-left-(data.Count<2?0:(int)(350*u)),(int)(24*u)),UI.Ink,TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
       var good=data.Where(p=>p.ok).ToArray();
       double max=Math.Max(200,good.Select(p=>(double)p.ms).DefaultIfEmpty(0).Max()*1.1);
       using(var l=new Pen(UI.Line))for(int i=0;i<=4;i++){float y=top+(bottom-top)*i/4f;g.DrawLine(l,left,y,right,y);}
@@ -119,7 +119,7 @@ namespace SView {
   public sealed class ServersPage : Page {
     readonly DataGridView list,disks,procs,checks;readonly Label name,state,empty;readonly Trend net,res;
     readonly Button term,refresh,edit,files,add;readonly System.Windows.Forms.Timer poll=new System.Windows.Forms.Timer{Interval=10000};
-    Record current;bool reading,narrow;
+    Record current;bool reading;
     public ServersPage(MainWindow w):base(w,"Serveurs","Mesures en direct par SSH, en lecture seule."){
       list=Table(this,new[]{"Serveur","État"},new[]{52,48},new[]{90,90});
       add=UI.Button(this,"+  Serveur",0,0,120,()=>{W.Edit(null,"vps");Arrive();});
@@ -131,24 +131,24 @@ namespace SView {
       W.Describe(files,"Choisir les fichiers dont la présence est vérifiée sur ce serveur.");
       net=new Trend(new List<Reading>(),true);res=new Trend(new List<Reading>(),false);Controls.Add(net);Controls.Add(res);
       disks=Table(this,new[]{"Disque","Utilisé"},new[]{42,58},new[]{74,104});
-      procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{104,54,54});
-      checks=Table(this,new[]{"Contrôle","État"},new[]{62,38},new[]{110,70});
+      procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{98,48,48});
+      checks=Table(this,new[]{"Contrôle","État"},new[]{62,38},new[]{100,66});
       empty=UI.Label(this,"Aucun serveur. Cliquez sur « + Serveur » pour ajouter une adresse et un utilisateur SSH.",300,150,560,50,11,false);
       list.SelectionChanged+=delegate{if(list.CurrentRow!=null&&list.CurrentRow.Tag is Record&&list.CurrentRow.Tag!=current)Show((Record)list.CurrentRow.Tag);};
       poll.Tick+=delegate{if(Visible&&current!=null)Run(Read);};Disposed+=delegate{poll.Dispose();};
     }
     public override void Arrange(int w,int h){
-      int side=Math.Max(210,Math.Min(270,w/4)),x=28+side+18,r=w-28,cw=r-x;
+      int side=Math.Max(210,Math.Min(270,w-748)),x=28+side+18,r=w-28,cw=r-x;
       Put(list,28,88,side,h-88-46);Put(add,28,h-36,side,36);
       bool tight=cw<680;int by=tight?144:84,left=tight?x:r-426,top=tight?190:152;
       Put(name,x,84,tight?cw:cw-440,32);Put(state,x,tight?117:123,cw,24);
       Put(term,left,by,104,36);Put(refresh,left+112,by,104,36);Put(edit,left+224,by,96,36);Put(files,left+328,by,98,36);
       int half=(cw-14)/2,ch=Math.Max(140,Math.Min(240,(h-top)*52/100));
       Put(res,x,top,half,ch);Put(net,x+half+14,top,half,ch);
-      int y=top+ch+14,t=(cw-28)/3,bh=h-y;
-      narrow=cw<600;procs.Visible=current!=null&&!narrow;
-      if(narrow){Put(disks,x,y,half,bh);Put(procs,x,y,half,bh);Put(checks,x+half+14,y,half,bh);}
-      else{Put(disks,x,y,t,bh);Put(procs,x+t+14,y,t,bh);Put(checks,x+2*(t+14),y,cw-2*(t+14),bh);}
+      int y=top+ch+12,bh=h-y;
+      int mid=Math.Max(214,(cw-20)/3),outer=(cw-20-mid)/2;
+      Put(disks,x,y,outer,bh);Put(procs,x+outer+10,y,mid,bh);
+      Put(checks,x+outer+mid+20,y,cw-outer-mid-20,bh);
       Put(empty,x,150,cw,60);
     }
     void PaintStatus(DataGridViewRow row,Record r){
@@ -180,7 +180,7 @@ namespace SView {
     }
     void Show(Record r){
       current=r;bool on=r!=null;
-      foreach(Control c in new Control[]{name,state,term,refresh,edit,files,net,res,disks,procs,checks})c.Visible=on&&!(c==procs&&narrow);
+      foreach(Control c in new Control[]{name,state,term,refresh,edit,files,net,res,disks,procs,checks})c.Visible=on;
       empty.Visible=!on;if(!on)return;
       name.Text=r.name;var h=W.Series(r);net.Points=h;res.Points=h;
       var last=h.LastOrDefault();var m=last==null?null:last.data;
@@ -222,7 +222,7 @@ namespace SView {
       account=UI.Button(this,"Compte",0,0,90,()=>{if(target.SelectedIndex>=servers.Count)throw new Friendly("Choisissez d’abord un serveur.");if(W.AskShell(servers[target.SelectedIndex])!=null)Arrive();});
       W.Describe(account,"Changer le compte Linux ou la clé SSH du terminal pour ce serveur.");
       close=UI.Button(this,"Fermer",0,0,84,()=>{if(current!=null)Close(current);});
-      tabs=new FlowLayoutPanel{WrapContents=false,AutoScroll=false,BackColor=UI.Bg};Controls.Add(tabs);
+      tabs=new FlowLayoutPanel{WrapContents=false,AutoScroll=true,BackColor=UI.Bg};Controls.Add(tabs);
       host=new Panel{BackColor=UI.Term,Name="cadre"};Controls.Add(host);
       hint=UI.Label(host,"Choisissez un serveur puis cliquez sur « Ouvrir ».\n\nLe mot de passe ou la phrase secrète se tape dans le terminal. S-view ne les enregistre pas.\nCopier : sélection puis Ctrl+C. Coller : Ctrl+V ou clic droit. Zoom : Ctrl et molette.",24,20,720,130,11,false);
     }
@@ -230,7 +230,9 @@ namespace SView {
     public override void Arrange(int w,int h){
       int a=w<1000?180:260,b=w<1000?190:240;Put(target,28,90,a,30);Put(open,38+a,86,90,36);Put(account,138+a,86,90,36);Put(commands,238+a,90,b,30);
       Put(close,w-28-84,86,84,36);Put(again,w-28-84-96,86,90,36);
-      Put(tabs,28,130,w-56,38);Put(host,28,172,w-56,h-172);
+      int tabHeight=sessions.Count*W.Px(156)>W.Px(w-56)?36+(int)Math.Ceiling(SystemInformation.HorizontalScrollBarHeight/W.Factor):38;
+      Put(tabs,28,130,w-56,tabHeight);Put(host,28,134+tabHeight,w-56,h-134-tabHeight);
+      foreach(var tab in sessions)tab.tab.Size=new Size(W.Px(150),W.Px(32));
       Put(hint,24,20,Math.Max(200,w-110),130);
       foreach(var s in sessions)s.view.Bounds=host.ClientRectangle;
     }
@@ -265,6 +267,8 @@ namespace SView {
     }
     void Select(Session s){
       current=s;foreach(var x in sessions)x.view.Visible=x==s;
+      Arrange((int)Math.Round(Width/W.Factor),(int)Math.Round(Height/W.Factor));
+      if(s!=null)tabs.ScrollControlIntoView(s.tab);
       Update2();if(s!=null){s.view.BringToFront();s.view.Focus();}
     }
     void Close(Session s){

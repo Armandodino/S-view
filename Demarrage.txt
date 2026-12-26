@@ -1,4 +1,4 @@
-S-view 1.2.0 pour Windows 10 et 11 x64
+S-view 1.3.0 pour Windows 10 et 11 x64
 Édition de bureau native en C# · .NET Framework 4.8
 
 Démarrage
@@ -32,7 +32,7 @@ Cliquez sur « Connecter » et collez l’adresse habituelle de votre Nextcloud,
 Thème
 Dans Paramètres, choisissez Comme Windows, Thème clair ou Thème sombre.
 
-La croix masque S-view près de l’horloge Windows. Les contrôles et notifications activés dans Paramètres continuent pendant la session, ordinateur éveillé et connecté. Double-cliquez sur l’icône ou relancez le raccourci pour revenir. Si un mot de passe est configuré, déverrouillez S-view au démarrage pour lancer les contrôles. La fenêtre se verrouille aussi quand vous la masquez. Pour arrêter la surveillance, faites un clic droit sur l’icône puis choisissez « Quitter S-view ». Après un redémarrage, relancez S-view. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées en quittant S-view.
+La croix masque S-view près de l’horloge Windows. Les contrôles et notifications activés dans Paramètres continuent pendant la session, ordinateur éveillé et connecté. Double-cliquez sur l’icône ou relancez le raccourci pour revenir. Si un mot de passe est configuré, la fenêtre se verrouille quand vous la masquez. Pour arrêter la surveillance, faites un clic droit sur l’icône puis choisissez « Quitter S-view ». Après installation, S-view démarre en arrière-plan à l’ouverture de votre session Windows. Les contrôles SSH et web activés fonctionnent même si l’interface est verrouillée. Le déverrouillage reste nécessaire pour les accès chiffrés, notamment LWS et le cloud. Pour désactiver le lancement automatique, désactivez S-view dans les applications de démarrage de Windows. La version portable ne crée aucun raccourci de démarrage. LWS est relu toutes les 6 heures, la supervision SSH toutes les 60 secondes après activation. Les connexions mémorisées sont reprises à l’ouverture suivante. Les autres sont oubliées en quittant S-view.
 
 Exporter les rappels produit un fichier ICS à importer dans un agenda. Les alarmes à J−30, J−7 et J−1 dépendent de la prise en charge par l’agenda. Mettez votre calendrier à jour après renouvellement.
 

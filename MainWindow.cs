@@ -41,7 +41,10 @@ namespace SView {
     /// Faux pendant les tests : aucun accès au réseau n’est déclenché.
     public readonly bool Live;
     public static Version Current{get{return typeof(MainWindow).Assembly.GetName().Version;}}
-    public MainWindow(string path,bool online=false) {
+    bool background;
+    public MainWindow(string path,bool online=false,bool backgroundStart=false) {
+      background=backgroundStart;
+      if(background){Opacity=0;ShowInTaskbar=false;}
       Live=online;folder=path;prefs=Preferences.Load(path);UI.Apply(UI.Wanted(prefs.theme));
       UI.Window(this,"S-view",1260,780);StartPosition=FormStartPosition.CenterScreen;
       inventory=new Inventory(path);LoadHistory();
@@ -97,15 +100,27 @@ namespace SView {
       clock.Tick+=async delegate{
         try{
           if(!Live)return;
-          if(!started)return;
+          if(!started&&!backgroundStart)return;
           manager.Schedule();
           if(prefs.servers)await Scan();
           if(prefs.sites&&(DateTime.UtcNow-lastSites).TotalMinutes>=5)await CheckSites();
-          if((hasLws||hasKvm)&&(DateTime.UtcNow-lastLws).TotalHours>=6){if(hasLws)await SyncLws(null,false);if(hasKvm&&!IsDisposed)await SyncVps(null);}
+          if(started&&(hasLws||hasKvm)&&(DateTime.UtcNow-lastLws).TotalHours>=6){if(hasLws)await SyncLws(null,false);if(hasKvm&&!IsDisposed)await SyncVps(null);}
         }catch(Exception e){if(!IsDisposed)footer.Text=Reason(e);}
       };clock.Start();
       footer.TextChanged+=delegate{Tips.SetToolTip(footer,footer.Text);};
-      if(Live){Shown+=async delegate{if(!Guard.Exists(folder))await Begin();else veil.Give();};Microsoft.Win32.SystemEvents.SessionSwitch+=SessionSwitch;Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerSwitch;Microsoft.Win32.SystemEvents.UserPreferenceChanged+=SystemTheme;}
+      Shown+=async delegate{
+        if(background)Hide();
+        if(!Live)return;
+        if(!Guard.Exists(folder)){await Begin();return;}
+        if(!background){veil.Give();return;}
+        // Les contrôles sans coffre restent indépendants du déverrouillage.
+        try{
+          manager.Schedule();
+          watching=prefs.servers;
+          await Task.WhenAll(prefs.servers?Scan():Task.FromResult(0),prefs.sites?CheckSites():Task.FromResult(0));
+        }catch(Exception ex){if(!IsDisposed)footer.Text=Reason(ex);}
+      };
+      if(Live){Microsoft.Win32.SystemEvents.SessionSwitch+=SessionSwitch;Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerSwitch;Microsoft.Win32.SystemEvents.UserPreferenceChanged+=SystemTheme;}
       FormClosing+=delegate(object o,FormClosingEventArgs e){
         if(e.CloseReason!=CloseReason.UserClosing)return;
         if(tray!=null&&!quitting&&!manager.Installing){
@@ -212,8 +227,9 @@ namespace SView {
     }
     internal void RestoreWindow(){
       if(!Visible){
+        if(background){background=false;ShowInTaskbar=true;Opacity=1;}
         Show();
-        if(!covered)page.Arrive();
+        if(!covered){page.Arrive();OfferPassword();}
         else veil.Give();
       }
       if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
@@ -234,17 +250,22 @@ namespace SView {
     }
     public int Count {get{return grid.RowCount;}}
     protected override void Reflow(){
-      if(dock==null||page==null||IsDisposed)return;
-      int w=(int)(ClientSize.Width/Factor),h=(int)(ClientSize.Height/Factor);
+      if(dock==null||page==null||IsDisposed||WindowState==FormWindowState.Minimized||ClientSize.Width<Px(930)||ClientSize.Height<Px(550))return;
+      int w=(int)Math.Round(ClientSize.Width/Factor),h=(int)Math.Round(ClientSize.Height/Factor);
       if(covered){veil.Bounds=ClientRectangle;veil.Arrange(w,h);return;}
       const int item=86;int bar=item*nav.Count+20,left=(w-bar)/2,y=h-82;
       Place(dock,left,y,bar,72);
       for(int i=0;i<nav.Count;i++)nav[i].SetBounds(Px(i*item),0,Px(item-2),dock.ClientSize.Height);
       bool wide=left>=28+282;
-      foreach(var x in new[]{cpu,ram,siteIsland,time,lockIsland})x.Visible=wide;
+      foreach(var x in new[]{cpu,ram,siteIsland,time,lockIsland})x.Visible=true;
+      if(!wide){
+        Place(cpu,left-140,y,132,34);Place(ram,left-140,y+38,132,34);
+        Place(siteIsland,left+bar+8,y,136,34);Place(time,left+bar+8,y+38,96,34);
+        Place(lockIsland,left+bar+110,y+38,34,34);
+      }
       if(wide){Place(cpu,left-256,y+14,118,44);Place(ram,left-128,y+14,118,44);Place(siteIsland,left+bar+10,y+14,110,44);Place(time,left+bar+128,y+14,110,44);Place(lockIsland,left+bar+246,y+14,44,44);}
       foreach(var p in pages){p.SetBounds(0,0,ClientSize.Width,Px(h-118)+2);p.Compose(w,h-118);}
-      Place(install,w-28-250,18,250,36);install.BringToFront();
+      Place(install,w-28-250,14,250,36);install.BringToFront();
       Place(footer,30,h-112,w-60-270,24);Place(author,w-30-260,h-112,260,24);
     }
     void PaintEmpty(object sender,PaintEventArgs e){
@@ -578,15 +599,16 @@ void Import(){
     }
   }
   static class Program {
-    [STAThread] public static void Main(){
+    [STAThread] public static void Main(string[] args){
+      bool background=args.Contains("--background");
       bool first;
       using(var mutex=new System.Threading.Mutex(true,@"Local\SView.Wpf.Production.01",out first)){
         using(var wake=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,@"Local\SView.Show.01")){
-        if(!first){wake.Set();return;}
+        if(!first){if(!background)wake.Set();return;}
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
         try{
           string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"S-view","Registre");
-          using(var window=new MainWindow(root,true))
+          using(var window=new MainWindow(root,true,background))
           using(var timer=new System.Windows.Forms.Timer{Interval=500}){
             timer.Tick+=delegate{if(wake.WaitOne(0)&&!window.IsDisposed)window.RestoreWindow();};
             timer.Start();Application.Run(window);

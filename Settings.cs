@@ -39,10 +39,10 @@ namespace SView {
     /// Prévient une seule fois quand un service passe de bon à mauvais.
     void Flag(Record r,bool good){
       if(good){
-        if(alerts.Remove(r.id)&&prefs.notify)Notify(r.name,"Retour à la normale.");
+        if(alerts.Remove(r.id)&&prefs.notify)Notify(Locked?"S-view":r.name,"Retour à la normale.");
         return;
       }
-      if(alerts.Add(r.id)&&prefs.notify)Notify(r.name,Detail(r));
+      if(alerts.Add(r.id)&&prefs.notify)Notify(Locked?"S-view":r.name,Locked?"Incident détecté. Déverrouillez S-view pour consulter le détail.":Detail(r));
     }
     Preferences prefs;
     string folder;

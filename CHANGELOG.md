@@ -1,5 +1,10 @@
 # Historique de S-view
 
+## [1.3.0](docs/versions/1.3.0.md)
+
+- Démarrage discret à l’ouverture de session Windows et contrôles SSH et web avant déverrouillage.
+- Indicateurs compacts et tableaux accessibles en fenêtre réduite, redimensionnement des courbes et défilement des onglets du terminal.
+
 ## [1.2.0](docs/versions/1.2.0.md)
 
 - Surveillance en arrière-plan, notifications de rétablissement et priorité aux serveurs en alerte.

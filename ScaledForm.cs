@@ -21,7 +21,7 @@ namespace SView {
     public float Factor=1;
     public int Px(float value){return (int)Math.Round(value*Factor);}
     public void Place(Control c,int x,int y,int w,int h){
-      var r=new Rectangle(Px(x),Px(y),Px(w),Px(h));
+      var r=Rectangle.FromLTRB(Px(x),Px(y),Px(x+w),Px(y+h));
       var t=c as TextBox;
       if(t!=null&&!t.Multiline){r.Height=Px(34);Frame(c,r);c.SetBounds(r.X+Px(11),r.Y+(r.Height-c.PreferredSize.Height)/2,r.Width-Px(22),c.PreferredSize.Height);return;}
       if(t!=null||c is DataGridView||c.Name=="cadre"){int m=Px(t!=null||c.Name=="cadre"?10:7);Frame(c,r);r.Inflate(-m,-m);}
@@ -125,14 +125,17 @@ namespace SView {
     protected virtual void Reflow(){}
     protected override void OnResize(EventArgs e){
       base.OnResize(e);
-      if(loaded&&!changing&&WindowState!=FormWindowState.Minimized)Reflow();
+      if(loaded&&!changing&&WindowState!=FormWindowState.Minimized){Reflow();Invalidate(true);}
     }
     protected override void WndProc(ref Message m){
       if(m.Msg==0x02E0 && loaded && !changing){
         var r=(Rect)Marshal.PtrToStructure(m.LParam,typeof(Rect));
         var b=Rectangle.FromLTRB(r.l,r.t,r.r,r.b);
-        MinimumSize=Size.Empty;
-        if(WindowState==FormWindowState.Normal)Bounds=b;
+        changing=true;
+        try{
+          MinimumSize=Size.Empty;
+          if(WindowState==FormWindowState.Normal)Bounds=b;
+        }finally{changing=false;}
         Fit((m.WParam.ToInt32()&0xffff)/96f,Screen.FromRectangle(b).WorkingArea,false);
         m.Result=IntPtr.Zero;
         return;
