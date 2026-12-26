@@ -25,7 +25,7 @@ namespace SView {
     Label next,info,footer;
     TextBox search;
     ComboBox filter;
-    Button export,import,alarm,updates;
+    Button export,import,alarm,updates,install;bool updateNotice;
     System.Windows.Forms.Timer clock;
     bool watching,hasLws,checking,syncing;
     DateTime lastLws;
@@ -58,16 +58,23 @@ namespace SView {
       if(online){
         tray=new NotifyIcon{Icon=Icon,Text="S-view",Visible=true};
         tray.DoubleClick+=delegate{RestoreWindow();};
-        tray.BalloonTipClicked+=delegate{RestoreWindow();if(Enabled&&manager.Ready)manager.Show(this);};
+        tray.BalloonTipClicked+=delegate{
+          // Seule la notification de mise à jour installe : les alertes de panne ouvrent simplement S-view.
+          bool update=updateNotice;RestoreWindow();if(update&&Enabled)manager.InstallNow(this);
+        };
       }
+      install=UI.Button(this,"",0,0,250,()=>manager.InstallNow(this),true);install.Visible=false;
+      Describe(install,"Ferme S-view, installe la nouvelle version et rouvre l’application.");
       manager.Changed+=delegate{
         if(IsDisposed)return;
+        if(manager.Ready)install.Text="Installer la version "+manager.Available;
+        if(install.Visible!=manager.Ready){install.Visible=manager.Ready;install.BringToFront();}
         updates.Text=manager.Ready?"Installer "+manager.Available:"Mises à jour";
         ((RoundButton)updates).Active=manager.Ready;
         Text=manager.Ready?"S-view  ·  Mise à jour "+manager.Available+" disponible":"S-view";
         if(manager.Ready&&notified!=manager.Available){
           notified=manager.Available;
-          Notify("S-view "+notified+" est disponible","Téléchargement vérifié. Cliquez pour ouvrir les mises à jour.");
+          Notify("S-view "+notified+" est disponible","Cliquez ici pour l’installer. S-view se ferme puis se rouvre tout seul.");updateNotice=true;
         }
       };
       Describe(updates,"Voir la version installée et rechercher les versions publiées sur GitHub.");
@@ -127,7 +134,7 @@ namespace SView {
       prefs.theme=theme;
       if(UI.Apply(UI.Wanted(theme))){RefreshRows();page.Arrive();}
     }
-    void Notify(string title,string text){if(tray!=null)try{tray.ShowBalloonTip(15000,title,text,ToolTipIcon.Info);}catch(System.ComponentModel.Win32Exception){}}
+    void Notify(string title,string text){updateNotice=false;if(tray!=null)try{tray.ShowBalloonTip(15000,title,text,ToolTipIcon.Info);}catch(System.ComponentModel.Win32Exception){}}
     void BuildSubscriptions(Page p){
       UI.Button(p,"+  Ajouter",28,86,126,()=>Edit(null),true);
       import=UI.Button(p,"Importer",164,86,100,Import);
@@ -191,6 +198,7 @@ namespace SView {
       foreach(var x in new[]{cpu,ram,siteIsland,time})x.Visible=wide;
       if(wide){Place(cpu,left-256,y+14,118,44);Place(ram,left-128,y+14,118,44);Place(siteIsland,left+bar+10,y+14,118,44);Place(time,left+bar+138,y+14,118,44);}
       foreach(var p in pages){p.SetBounds(0,0,ClientSize.Width,Px(h-118)+2);p.Compose(w,h-118);}
+      Place(install,w-28-250,18,250,36);install.BringToFront();
       Place(footer,30,h-112,w-60-270,24);Place(author,w-30-260,h-112,260,24);
     }
     void PaintEmpty(object sender,PaintEventArgs e){

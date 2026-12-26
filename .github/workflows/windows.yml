@@ -58,6 +58,17 @@ jobs:
         run: |
           .\Compiler.ps1
           .\Verifier-Installation.ps1
+      - name: Installer comme une mise à jour et vérifier la réouverture
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\S-view'
+          $p = Start-Process .\native\S-view-Setup-x64.exe -ArgumentList '/SILENT','/NORESTART','/SP-','/RELANCE=1',"/DIR=`"$dir`"" -PassThru
+          if (-not $p.WaitForExit(120000) -or $p.ExitCode -ne 0) { throw 'Mise à jour silencieuse en échec' }
+          $app = $null
+          foreach ($i in 1..30) { $app = Get-Process -Name 'S-view' -ErrorAction SilentlyContinue; if ($app) { break }; Start-Sleep 1 }
+          if (-not $app -or $app[0].Path -ne (Join-Path $dir 'S-view.exe')) { throw 'S-view ne s’est pas rouvert' }
+          Write-Output 'OK - mise à jour silencieuse et réouverture.'
+          $app | Stop-Process -Force
       - name: Garder l’installateur d’essai
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -57,7 +57,13 @@ Name: "{userprograms}\S-view"; Filename: "{app}\S-view.exe"; WorkingDir: "{app}"
 Name: "{userdesktop}\S-view"; Filename: "{app}\S-view.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not Portable
 [Run]
 Filename: "{app}\S-view.exe"; Description: "Lancer S-view"; Flags: nowait postinstall skipifsilent; Check: not Portable
+Filename: "{app}\S-view.exe"; Flags: nowait skipifnotsilent; Check: Reopen
 [Code]
+function Reopen: Boolean;
+begin
+  Result := ExpandConstant('{param:RELANCE|0}') = '1';
+end;
+
 function Portable: Boolean;
 begin
   Result := ExpandConstant('{param:PORTABLE|0}') = '1';

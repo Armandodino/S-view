@@ -39,6 +39,8 @@ class UpdateTests {
       Expect(UpdateManager.Match(new MemoryStream(content),a),"Intégrité");
       content[1]=0;
       Expect(!UpdateManager.Match(new MemoryStream(content),a),"Données altérées");
+      Expect(UpdateManager.Arguments(@"C:\S view",true)=="/SILENT /NORESTART /SP- /RELANCE=1 /DIR=\"C:\\S view\"","Réouverture après installation");
+      Expect(!UpdateManager.Arguments("x",false).Contains("RELANCE"),"Installation à la fermeture");
       if(args.Length==1){
         var info=FileVersionInfo.GetVersionInfo(Path.GetFullPath(args[0]));
         var version=typeof(UpdateManager).Assembly.GetName().Version;

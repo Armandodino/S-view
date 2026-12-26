@@ -40,7 +40,7 @@ Mises à jour
 
 La recherche utilise le dépôt public Armandodino/S-view sur GitHub. Elle fonctionne au démarrage et toutes les 30 minutes quand S-view est ouvert, même réduit. Le registre reste local. Si le dépôt est privé ou si la première version n’a pas été publiée, le bouton Vérifier vous le signale.
 
-Dès qu’une nouvelle version est prête, Windows peut afficher une notification. Cliquez dessus ou sur le bouton Installer dans S-view puis confirmez. Si les notifications Windows sont désactivées, le bouton reste visible. Pour automatiser aussi cette dernière étape, vérifiez le nom du dépôt puis cochez Installer à la fermeture de S-view. Cette autorisation peut être retirée à tout moment. Fermez S-view puis rouvrez-le une fois l’installation terminée.
+Dès qu’une nouvelle version est prête, Windows peut afficher une notification. Cliquez dessus ou sur le bouton vert « Installer la version » en haut de S-view : l’application se ferme, se met à jour et se rouvre. Si un transfert ou un terminal est en cours, S-view demande d’abord votre accord. Si les notifications Windows sont désactivées, le bouton reste visible. Pour automatiser aussi cette dernière étape, vérifiez le nom du dépôt puis cochez Installer à la fermeture de S-view. Cette autorisation peut être retirée à tout moment. Dans ce dernier cas, S-view ne se rouvre pas tout seul.
 
 Les contrôles portent sur le dépôt, la taille, l’empreinte SHA-256 annoncée par GitHub et la version du programme. L’installeur ne dispose pas de signature d’éditeur Windows. La sécurité de la publication dépend du compte qui gère le dépôt.
 

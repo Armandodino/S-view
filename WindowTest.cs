@@ -11,6 +11,13 @@ public class WindowTest {
       img.Save(Path.Combine(Environment.CurrentDirectory,"native-"+file+".png"),System.Drawing.Imaging.ImageFormat.Png);
     }
   }
+  const System.Reflection.BindingFlags Hidden=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Static;
+  // Simule une version déjà téléchargée et vérifiée. Aucun programme n’est lancé.
+  static void Offer(MainWindow f,string version){
+    var m=typeof(MainWindow).GetField("manager",Hidden).GetValue(f);var t=typeof(UpdateManager);
+    t.GetField("path",Hidden).SetValue(m,"essai.exe");t.GetField("asset",Hidden).SetValue(m,new ReleaseFile());t.GetField("version",Hidden).SetValue(m,new Version(version));
+    t.GetMethod("Notify",Hidden).Invoke(m,new object[]{"essai"});
+  }
   static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
   static void Layout(ScaledForm w){Layout(w,w);}
   static void Layout(ScaledForm w,Control box){
@@ -129,6 +136,13 @@ public class WindowTest {
       var b=All(f).OfType<TextBox>().First();b.Text="Nextcloud";Application.DoEvents();if(f.Count!=1)throw new Exception("Recherche");
       b.Text="";if(f.Count!=3)throw new Exception("Recherche");
       f.Close();
+    }
+    using(var f=new MainWindow(where)){
+      f.ShowInTaskbar=false;f.Opacity=0;f.Show();Offer(f,"9.8.7");
+      var go=All(f).OfType<RoundButton>().First(b=>b.Text=="Installer la version 9.8.7");
+      Assert(go.Visible&&TextRenderer.MeasureText(go.Text,go.Font).Width<go.Width,"Bouton de mise à jour");
+      go.PerformClick();Application.DoEvents();
+      Assert(f.IsDisposed&&typeof(UpdateManager).GetField("pending",Hidden).GetValue(null)!=null,"Mise à jour en un clic");
     }
     using(var blank=new MainWindow(Path.Combine(where,"empty"))){
       blank.ShowInTaskbar=false;blank.Opacity=0;blank.Show();Scales(blank,"vide");Shot(blank,"accueil");blank.Close();
