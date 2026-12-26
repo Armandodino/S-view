@@ -37,6 +37,7 @@ namespace SView {
         else if(n==3){using(var c=new GraphicsPath()){c.AddArc(x+1*u,y+7*u,8*u,8*u,90,170);c.AddArc(x+4.5f*u,y+2.5f*u,8.5f*u,8.5f*u,190,150);c.AddArc(x+10*u,y+7*u,7*u,8*u,280,170);c.CloseFigure();g.DrawPath(p,c);}}
         else if(n==4){g.DrawEllipse(p,x+1.5f*u,y+1.5f*u,15*u,15*u);g.DrawEllipse(p,x+5.8f*u,y+1.5f*u,6.4f*u,15*u);g.DrawLine(p,a(1.5f,9),a(16.5f,9));}
         else if(n==5){box(2,3.5f,14,12.5f);g.DrawLine(p,a(2,7.5f),a(16,7.5f));g.DrawLine(p,a(6,1.5f),a(6,4.5f));g.DrawLine(p,a(12,1.5f),a(12,4.5f));}
+        else if(n==7){box(3.5f,8,11,8.2f);g.DrawArc(p,x+5.6f*u,y+1.6f*u,6.8f*u,8*u,180,180);g.DrawLine(p,a(5.6f,5.6f),a(5.6f,8));g.DrawLine(p,a(12.4f,5.6f),a(12.4f,8));g.DrawLine(p,a(9,11.2f),a(9,13));}
         else{float[] at={11.5f,6,12.5f};for(int i=0;i<3;i++){float j=4+i*5;g.DrawLine(p,a(1.5f,j),a(16.5f,j));using(var b=new SolidBrush(color))g.FillEllipse(b,x+(at[i]-2.2f)*u,y+(j-2.2f)*u,4.4f*u,4.4f*u);}}
       }
     }
@@ -148,13 +149,15 @@ namespace SView {
   // Îlot de la barre du bas : une jauge et une valeur, comme sur une barre des tâches.
   public sealed class Island : Control,ISelfScaled {
     float f=1;double part=-1;string value="—";bool alert,over;
-    public Island(string name,Action go){Text=name;AccessibleName=name;Cursor=Cursors.Hand;SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);Click+=delegate{go();};}
+    readonly int icon;
+    public Island(string name,Action go,int icon=-1){this.icon=icon;Text=name;AccessibleName=name;Cursor=Cursors.Hand;SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.UserPaint|ControlStyles.ResizeRedraw,true);Click+=delegate{go();};}
     public void Rescale(float factor){f=factor;Invalidate();}
     public void Set(string v,double p,bool bad){if(v==value&&p==part&&bad==alert)return;value=v;part=p;alert=bad;AccessibleDescription=v;Invalidate();}
     protected override void OnMouseEnter(EventArgs e){over=true;Invalidate();base.OnMouseEnter(e);}
     protected override void OnMouseLeave(EventArgs e){over=false;Invalidate();base.OnMouseLeave(e);}
     protected override void OnPaint(PaintEventArgs e){
       var g=e.Graphics;g.Clear(Draw.Behind(this));Draw.Card(g,ClientRectangle,Height/2f,over?UI.Btn:UI.Panel,UI.Line);
+      if(icon>=0){Draw.Icon(g,over?UI.Ink:UI.Soft,icon,Width/2f-9*f,Height/2f-9.5f*f,f);return;}
       float x=15*f;
       if(part>=0){float d=24*f;Draw.Ring(g,new RectangleF(x-3*f,(Height-d)/2f,d,d),part,alert?UI.Alert:UI.Accent,3.4f*f);x+=28*f;}
       var t=TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine;

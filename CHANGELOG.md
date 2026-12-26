@@ -1,5 +1,11 @@
 # Historique de S-view
 
+## [1.1.0](docs/versions/1.1.0.md)
+
+- Mot de passe à l’ouverture, verrouillage automatique et accès mémorisés chiffrés.
+- Terminal : compte et clé demandés, curseur clignotant, souris, zoom, cadres et couleurs.
+- LWS : dates d’expiration des VPS, domaines et hébergements. Rapport PDF des abonnements.
+
 ## [1.0.0](docs/versions/1.0.0.md)
 
 - Nouvelle interface à pages, thèmes clair et sombre.

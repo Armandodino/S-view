@@ -6,7 +6,7 @@ namespace SView {
   public struct Cell {
     public char c;
     public int fg,bg;   // -1 : couleur par défaut ; 0 à 255 : palette ; au-delà : 0x1000000|RVB
-    public byte style;  // 1 gras, 2 souligné, 4 inversé, 8 atténué
+    public byte style;  // 1 gras, 2 souligné, 4 inversé, 8 atténué, 16 barré, 32 italique
     public bool Same(Cell o){return fg==o.fg&&bg==o.bg&&style==o.style;}
   }
   // Écran de terminal : interprète les séquences xterm courantes, sans aucun accès au système.
@@ -14,6 +14,10 @@ namespace SView {
     public const int History=4000;
     public int Cols,Rows,X,Y;
     public bool CursorVisible=true,AppCursor,Bracketed,Alternate;
+    /// Forme du curseur : 0 bloc, 1 souligné, 2 barre. Le clignotement suit le programme.
+    public int Shape;public bool Blink=true;
+    /// Souris demandée par le programme : 0 non, 1 clics, 2 clics et glissement, 3 tout mouvement.
+    public int Mouse;public bool MouseSgr;
     public string Title="";
     public Action<string> Reply;
     public readonly List<Cell[]> Back=new List<Cell[]>();
@@ -132,7 +136,7 @@ namespace SView {
         case 'c':Reset();break;
       }
     }
-    void Reset(){pen=Blank();screen=Make(Cols,Rows);main=null;Alternate=false;X=Y=top=0;bottom=Rows-1;CursorVisible=autoWrap=true;AppCursor=Bracketed=graphics=wrapNext=false;}
+    void Reset(){pen=Blank();screen=Make(Cols,Rows);main=null;Alternate=false;X=Y=top=0;bottom=Rows-1;CursorVisible=autoWrap=Blink=true;Shape=Mouse=0;MouseSgr=false;AppCursor=Bracketed=graphics=wrapNext=false;}
     void Save(){savedX=X;savedY=Y;savedPen=pen;}
     void Restore(){X=Clamp(savedX,0,Cols-1);Y=Clamp(savedY,0,Rows-1);pen=savedPen;wrapNext=false;}
     void Osc(){
@@ -143,7 +147,7 @@ namespace SView {
     void Csi(char c,string raw){
       bool priv=raw.StartsWith("?",StringComparison.Ordinal);
       if(raw.Length>0&&(raw[0]=='>'||raw[0]=='=')){if(c=='c'&&Reply!=null)Reply("\x1b[>0;10;1c");return;}
-      if(raw.IndexOf(' ')>=0||raw.IndexOf('!')>=0||raw.IndexOf('$')>=0){if(raw=="!"&&c=='p')Reset();return;}
+      if(raw.IndexOf(' ')>=0||raw.IndexOf('!')>=0||raw.IndexOf('$')>=0){if(raw=="!"&&c=='p')Reset();else if(c=='q'&&raw.EndsWith(" ",StringComparison.Ordinal)){int k;Int32.TryParse(raw.Trim(),out k);Shape=k<=2?0:k<=4?1:2;Blink=k==0||k%2==1;}return;}
       var parts=raw.TrimStart('?').Replace(':',';').Split(';');
       var p=new int[parts.Length];
       for(int i=0;i<p.Length;i++){int v;p[i]=Int32.TryParse(parts[i],out v)?Clamp(v,0,99999):-1;}
@@ -191,6 +195,11 @@ namespace SView {
       if(m==1)AppCursor=on;
       else if(m==7)autoWrap=on;
       else if(m==25)CursorVisible=on;
+      else if(m==12)Blink=on;
+      else if(m==1000)Mouse=on?1:0;
+      else if(m==1002)Mouse=on?2:0;
+      else if(m==1003)Mouse=on?3:0;
+      else if(m==1006)MouseSgr=on;
       else if(m==2004)Bracketed=on;
       else if((m==47||m==1047||m==1049)&&on!=Alternate){
         if(on){main=screen;mainX=X;mainY=Y;screen=Make(Cols,Rows);Alternate=true;}
@@ -206,6 +215,10 @@ namespace SView {
         else if(v==2)pen.style|=8;
         else if(v==4)pen.style|=2;
         else if(v==7)pen.style|=4;
+        else if(v==3)pen.style|=32;
+        else if(v==9)pen.style|=16;
+        else if(v==23)pen.style&=unchecked((byte)~32);
+        else if(v==29)pen.style&=unchecked((byte)~16);
         else if(v==22)pen.style&=unchecked((byte)~9);
         else if(v==24)pen.style&=unchecked((byte)~2);
         else if(v==27)pen.style&=unchecked((byte)~4);

@@ -48,7 +48,8 @@ namespace SView {
       dock=new Panel{BackColor=UI.Panel,Name="cadre"};Controls.Add(dock);
       cpu=new Island("CPU",()=>Go("Serveurs"));ram=new Island("RAM",()=>Go("Serveurs"));
       siteIsland=new Island("sites",()=>Go("Sites"));time=new Island("",()=>Go("Accueil"));
-      Controls.AddRange(new Control[]{cpu,ram,siteIsland,time});
+      lockIsland=new Island("",LockNow,7);lockIsland.AccessibleName="Verrouiller";Describe(lockIsland,"Verrouiller S-view (Ctrl+L)");
+      Controls.AddRange(new Control[]{cpu,ram,siteIsland,time,lockIsland});
       author=UI.Label(this,"S-view "+Current.ToString(3)+"   ·   Armando ANZAN",0,0,260,24,9.2f,false);author.TextAlign=ContentAlignment.MiddleRight;
       manager=new UpdateManager(path);
       footer=UI.Label(this,"",0,0,700,26,9.5f,false);
@@ -57,6 +58,7 @@ namespace SView {
       AddPage(new SubscriptionsPage(this,BuildSubscriptions));AddPage(new SettingsPage(this));
       if(online){
         tray=new NotifyIcon{Icon=Icon,Text="S-view",Visible=true};
+        var menu=new ContextMenuStrip();menu.Items.Add("Ouvrir S-view",null,delegate{RestoreWindow();});menu.Items.Add("Verrouiller",null,delegate{if(Enabled||Guard.Exists(folder)){RestoreWindow();LockNow();}});tray.ContextMenuStrip=menu;
         tray.DoubleClick+=delegate{RestoreWindow();};
         tray.BalloonTipClicked+=delegate{
           // Seule la notification de mise à jour installe : les alertes de panne ouvrent simplement S-view.
@@ -68,7 +70,7 @@ namespace SView {
       manager.Changed+=delegate{
         if(IsDisposed)return;
         if(manager.Ready)install.Text="Installer la version "+manager.Available;
-        if(install.Visible!=manager.Ready){install.Visible=manager.Ready;install.BringToFront();}
+        if(!covered&&install.Visible!=manager.Ready){install.Visible=manager.Ready;install.BringToFront();}
         updates.Text=manager.Ready?"Installer "+manager.Available:"Mises à jour";
         ((RoundButton)updates).Active=manager.Ready;
         Text=manager.Ready?"S-view  ·  Mise à jour "+manager.Available+" disponible":"S-view";
@@ -80,31 +82,35 @@ namespace SView {
       Describe(updates,"Voir la version installée et rechercher les versions publiées sur GitHub.");
       KeyPreview=true;
       KeyDown+=delegate(object sender,KeyEventArgs e){
+        if(covered)return;
+        if(e.Control&&!e.Alt&&!e.Shift&&e.KeyCode==Keys.L&&page!=terminal){e.SuppressKeyPress=true;LockNow();return;}
         if(page==terminal)return;
         if(e.KeyCode==Keys.F1){e.SuppressKeyPress=true;ShowHelp();}
         else if(e.Control&&!e.Alt&&e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D7){e.SuppressKeyPress=true;Go(pages[e.KeyCode-Keys.D1].Name);}
       };
       RefreshRows();Go("Accueil");
-      var second=new System.Windows.Forms.Timer{Interval=5000};second.Tick+=delegate{Islands();if(page is HomePage)((HomePage)page).Tick();};second.Start();Disposed+=delegate{second.Dispose();};
+      BuildLock();
+      var second=new System.Windows.Forms.Timer{Interval=5000};second.Tick+=delegate{CheckIdle();Islands();if(page is HomePage)((HomePage)page).Tick();};second.Start();Disposed+=delegate{second.Dispose();};
       clock=new System.Windows.Forms.Timer{Interval=60000};
       clock.Tick+=async delegate{
         try{
           if(!Live)return;
+          if(!started)return;
           manager.Schedule();
           if(watching)await Scan();
           if(prefs.sites&&(DateTime.UtcNow-lastSites).TotalMinutes>=5)await CheckSites();
-          if(hasLws&&(DateTime.UtcNow-lastLws).TotalHours>=6)await SyncLws(null,false);
+          if((hasLws||hasKvm)&&(DateTime.UtcNow-lastLws).TotalHours>=6){if(hasLws)await SyncLws(null,false);if(hasKvm&&!IsDisposed)await SyncVps(null);}
         }catch(Exception e){if(!IsDisposed)footer.Text=Reason(e);}
       };clock.Start();
       footer.TextChanged+=delegate{Tips.SetToolTip(footer,footer.Text);};
-      if(Live){Shown+=async delegate{manager.Schedule();await Resume();};Microsoft.Win32.SystemEvents.UserPreferenceChanged+=SystemTheme;}
+      if(Live){Shown+=async delegate{if(!Guard.Exists(folder))await Begin();else veil.Give();};Microsoft.Win32.SystemEvents.SessionSwitch+=SessionSwitch;Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerSwitch;Microsoft.Win32.SystemEvents.UserPreferenceChanged+=SystemTheme;}
       FormClosing+=delegate(object o,FormClosingEventArgs e){
         if(e.CloseReason!=CloseReason.UserClosing)return;
         int open=terminal.Open_Count;string busy=cloudPage.Busy?"Un transfert de fichiers est en cours.":open>0?open+" session(s) de terminal encore ouverte(s).":"";
         if(busy!=""&&MessageBox.Show(this,busy+" Fermer S-view quand même ?","S-view",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)e.Cancel=true;
         else cloudPage.Cancel();
       };
-      FormClosed+=delegate{if(Live)Microsoft.Win32.SystemEvents.UserPreferenceChanged-=SystemTheme;clock.Dispose();if(tray!=null)tray.Dispose();sessions.Dispose();manager.Finish();};
+      FormClosed+=delegate{if(Live){Microsoft.Win32.SystemEvents.UserPreferenceChanged-=SystemTheme;Microsoft.Win32.SystemEvents.SessionSwitch-=SessionSwitch;Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerSwitch;}clock.Dispose();if(tray!=null)tray.Dispose();sessions.Dispose();manager.Finish();};
     }
     void AddPage(Page p){
       pages.Add(p);Controls.Add(p);
@@ -114,7 +120,7 @@ namespace SView {
       var next=pages.First(p=>p.Name==name);
       if(page!=null&&page!=next)page.Quit();
       page=next;
-      foreach(var p in pages)p.Visible=p==next;
+      foreach(var p in pages)p.Visible=p==next&&!covered;
       for(int i=0;i<pages.Count;i++){nav[i].Selected=pages[i]==next;nav[i].Invalidate();}
       next.BringToFront();next.Arrive();
     }
@@ -140,6 +146,9 @@ namespace SView {
       import=UI.Button(p,"Importer",164,86,100,Import);
       export=UI.Button(p,"Exporter",274,86,100,()=>Export(false));
       alarm=UI.Button(p,"Exporter les rappels",384,86,183,()=>Export(true));
+      var pdf=UI.Button(p,"Rapport PDF",577,86,118,Report);var lws=UI.Button(p,"Actualiser LWS",705,86,138,RefreshLws);
+      Describe(pdf,"Tableau des services et de leurs échéances, prêt à montrer ou à imprimer.");
+      Describe(lws,"Lit les dates d’expiration de vos VPS, domaines et hébergements chez LWS.");
       next=UI.Label(p,"",28,132,370,30,11.5f,true);
       search=UI.Input(p,"",0,134,222,true);
       search.TextChanged+=delegate{RefreshRows();};
@@ -191,12 +200,13 @@ namespace SView {
     protected override void Reflow(){
       if(dock==null||page==null||IsDisposed)return;
       int w=(int)(ClientSize.Width/Factor),h=(int)(ClientSize.Height/Factor);
+      if(covered){veil.Bounds=ClientRectangle;veil.Arrange(w,h);return;}
       const int item=86;int bar=item*nav.Count+20,left=(w-bar)/2,y=h-82;
       Place(dock,left,y,bar,72);
       for(int i=0;i<nav.Count;i++)nav[i].SetBounds(Px(i*item),0,Px(item-2),dock.ClientSize.Height);
-      bool wide=left>=28+256;
-      foreach(var x in new[]{cpu,ram,siteIsland,time})x.Visible=wide;
-      if(wide){Place(cpu,left-256,y+14,118,44);Place(ram,left-128,y+14,118,44);Place(siteIsland,left+bar+10,y+14,118,44);Place(time,left+bar+138,y+14,118,44);}
+      bool wide=left>=28+282;
+      foreach(var x in new[]{cpu,ram,siteIsland,time,lockIsland})x.Visible=wide;
+      if(wide){Place(cpu,left-256,y+14,118,44);Place(ram,left-128,y+14,118,44);Place(siteIsland,left+bar+10,y+14,110,44);Place(time,left+bar+128,y+14,110,44);Place(lockIsland,left+bar+246,y+14,44,44);}
       foreach(var p in pages){p.SetBounds(0,0,ClientSize.Width,Px(h-118)+2);p.Compose(w,h-118);}
       Place(install,w-28-250,18,250,36);install.BringToFront();
       Place(footer,30,h-112,w-60-270,24);Place(author,w-30-260,h-112,260,24);
@@ -369,28 +379,111 @@ void Import(){
     }
     static T ConvertData<T>(object value){var json=Json.Create();return json.Deserialize<T>(json.Serialize(value));}
     /// Renvoie null en cas de réussite, sinon le motif.
+    /// Complète une fiche avec les informations du fournisseur. Une date saisie à la main n’est jamais remplacée.
+    static bool Fill(Record v,string date,string plan,string renew){
+      if(v.source!="lws"&&v.date!="")return false;
+      if(!String.IsNullOrEmpty(date)){v.date=date;v.source="lws";}
+      if(!String.IsNullOrEmpty(plan)&&(v.plan==""||v.source=="lws"&&v.type=="domain"))v.plan=plan;
+      if(!String.IsNullOrEmpty(renew)&&(v.mode=="unknown"||v.source=="lws"))v.mode=renew;
+      if(v.provider=="")v.provider="LWS";
+      return true;
+    }
+    static string HostOf(string web){Uri u;return Uri.TryCreate(web,UriKind.Absolute,out u)?u.Host:"";}
+    public static int Merge(List<Record> list,Hosting[] rows){
+      int changed=0;
+      foreach(var row in rows){
+        int at=list.FindIndex(r=>r.type=="domain"&&String.Equals(r.name,row.domain,StringComparison.OrdinalIgnoreCase));
+        if(at<0)at=list.FindIndex(r=>r.type!="vps"&&String.Equals(HostOf(r.web),row.domain,StringComparison.OrdinalIgnoreCase));
+        var v=at<0?new Record{type="domain",source="lws",name=row.domain}:ConvertData<Record>(list[at]);
+        if(!Fill(v,row.date_expiration,row.package,row.renew))continue;
+        v.Validate();if(at<0)list.Add(v);else list[at]=v;changed++;
+      }
+      return changed;
+    }
+    public static int Merge(List<Record> list,List<Vps> rows){
+      int changed=0;
+      foreach(var row in rows){
+        int at=row.ip==""?-1:list.FindIndex(r=>r.type=="vps"&&r.host==row.ip);
+        if(at<0)at=list.FindIndex(r=>r.type=="vps"&&String.Equals(r.name,row.name,StringComparison.OrdinalIgnoreCase));
+        var v=at<0?new Record{type="vps",source="lws",name=row.name}:ConvertData<Record>(list[at]);
+        if(!Fill(v,row.date,row.plan,null))continue;
+        v.Validate();if(at<0)list.Add(v);else list[at]=v;changed++;
+      }
+      return changed;
+    }
+    // Les pages gardent la fiche affichée : elles sont rouvertes après une mise à jour.
+    void Synced(string text){RefreshRows();if(!covered)page.Arrive();footer.Text=text;}
     async Task<string> SyncLws(Login input,bool alert){
       if(syncing)return "Une lecture LWS est déjà en cours.";
-      syncing=true;footer.Text="Lecture des hébergements LWS…";
+      syncing=true;footer.Text="Lecture des domaines et hébergements LWS…";
       try{
         var rows=ConvertData<Hosting[]>(await sessions.Hosting(input));if(IsDisposed)return null;
-        var list=inventory.Rows.ToList();
-        int changed=0;
-        foreach(var row in rows){
-           var old=list.FirstOrDefault(r=>r.type=="domain"&&String.Equals(r.name,row.domain,StringComparison.OrdinalIgnoreCase));
-           if(old!=null&&old.source!="lws")continue;
-           var v=new Record{type="domain",date=row.date_expiration??"",plan=row.package??"",source="lws",provider="LWS",name=row.domain};
-           if(old!=null){v.id=old.id;v.mode=old.mode;v.web=old.web;if(old.provider!="")v.provider=old.provider;list.Remove(old);}v.Validate();list.Add(v);changed++;
-        }
+        var list=inventory.Rows.ToList();int changed=Merge(list,rows);
         inventory.Save(list);lastLws=DateTime.UtcNow;hasLws=true;
-        RefreshRows();footer.Text=changed+" hébergement(s) actualisé(s). Les fiches manuelles sont conservées.";
+        Synced(changed+" domaine(s) ou hébergement(s) LWS à jour. Vos dates saisies à la main sont conservées.");
         return null;
       }catch(Exception e){
         if(input!=null){sessions.Disconnect("lws");hasLws=false;}
         lastLws=DateTime.UtcNow;
-        if(!IsDisposed){footer.Text="Lecture LWS impossible. Vérifiez vos accès.";if(alert)UI.Error(Front(),e);}
+        if(!IsDisposed){footer.Text="Lecture LWS impossible. "+Reason(e);if(alert)UI.Error(Front(),e);}
         return Reason(e);
       }finally{syncing=false;}
+    }
+    bool hasKvm;string kvm;
+    const string KvmAddress="https://panelkvm.lws.net/";
+    async Task<string> SyncVps(string token){
+      if(syncing)return "Une lecture LWS est déjà en cours.";
+      syncing=true;footer.Text="Lecture des VPS LWS…";
+      try{
+        var rows=await sessions.Servers(token??kvm);if(IsDisposed)return null;
+        var list=inventory.Rows.ToList();int changed=Merge(list,rows);
+        inventory.Save(list);lastLws=DateTime.UtcNow;hasKvm=true;if(token!=null)kvm=token;
+        Synced(changed+" VPS LWS à jour.");
+        return null;
+      }catch(Exception e){
+        lastLws=DateTime.UtcNow;if(token!=null)hasKvm=false;
+        if(!IsDisposed)footer.Text="Lecture des VPS impossible. "+Reason(e);
+        return Reason(e);
+      }finally{syncing=false;}
+    }
+    /// Bouton « Actualiser LWS » : domaines, hébergements et VPS.
+    async void RefreshLws(){
+      if(!hasLws&&!hasKvm){ConnectLws();return;}
+      string a=hasLws?await SyncLws(null,false):null,b=hasKvm&&!IsDisposed?await SyncVps(null):null;
+      if(!IsDisposed&&!covered&&(a??b)!=null)UI.Error(Front(),new Friendly(a??b));
+    }
+    void Report(){
+      if(inventory.Rows.Count==0)throw new Friendly("Ajoutez d’abord un abonnement.");
+      using(var d=new SaveFileDialog{FileName="Etat des abonnements "+DateTime.Today.ToString("yyyy-MM-dd")+".pdf",RestoreDirectory=true,OverwritePrompt=true,Filter="Document PDF (*.pdf)|*.pdf"}){
+        if(d.ShowDialog(this)!=DialogResult.OK)return;
+        File.WriteAllBytes(d.FileName,Pdf.Report(inventory.Rows,DateTime.Today,r=>kindNames[Array.IndexOf(kinds,r.type)],r=>renewNames[Array.IndexOf(renews,r.mode)]));
+        footer.Text="Rapport enregistré : "+Path.GetFileName(d.FileName);
+        Process.Start(new ProcessStartInfo(d.FileName){UseShellExecute=true});
+      }
+    }
+    /// Demande le compte et la clé du terminal. Renvoie la fiche à jour, ou null.
+    public Record AskShell(Record r){
+      Record saved=null;var keys=Ssh.Keys();
+      using(var d=UI.Popup("Compte du terminal",420)){
+        UI.Label(d,"Un vrai terminal demande un compte Linux autorisé à ouvrir une session. Le compte « "+r.user+" » sert aux mesures"+(r.user=="sview"?", en lecture seule.":"."),24,56,462,46,10,false);
+        UI.Label(d,"Compte Linux",24,112,460,22,10,false);var user=UI.Input(d,r.shell!=""?r.shell:"root",24,136,461);
+        UI.Label(d,"Clé SSH",24,182,460,22,10,false);
+        var choices=new List<string>{""};choices.AddRange(keys);if(r.key!=""&&!choices.Contains(r.key))choices.Add(r.key);
+        var key=UI.Combo(d,choices.Select(k=>k==""?"Clés habituelles d’OpenSSH":Path.GetFileName(k)).ToArray(),Math.Max(0,choices.IndexOf(r.key)),24,208,350);
+        UI.Button(d,"Parcourir",385,206,100,delegate{
+          using(var o=new OpenFileDialog{Title="Clé SSH privée",InitialDirectory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".ssh"),Filter="Tous les fichiers|*.*",RestoreDirectory=true})
+            if(o.ShowDialog(d)==DialogResult.OK){choices.Add(o.FileName);key.Items.Add(Path.GetFileName(o.FileName));key.SelectedIndex=choices.Count-1;}
+        });
+        UI.Label(d,"Seuls le nom du compte et le chemin de la clé sont enregistrés. Le mot de passe ou la phrase secrète se tape ensuite dans le terminal.",24,256,461,50,9.7f,false);
+        d.AcceptButton=UI.Button(d,"Continuer",357,361,128,delegate{
+          if(user.Text.Trim()=="")throw new Friendly("Indiquez le compte Linux.");
+          var v=ConvertData<Record>(r);v.shell=user.Text.Trim();v.key=choices[key.SelectedIndex];
+          inventory.Write(v,r);saved=v;d.Close();
+        },true);
+        d.Shown+=delegate{user.Focus();user.SelectAll();};d.ShowDialog(Front());
+      }
+      if(saved!=null)RefreshRows();
+      return saved;
     }
     public static string SizeOf(long? n){
       if(!n.HasValue)return "—";

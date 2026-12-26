@@ -191,7 +191,7 @@ namespace SView {
 
   public sealed class TerminalPage : Page {
     sealed class Session {public TerminalView view;public Button tab;public string label;public Record record;}
-    readonly ComboBox target,commands;readonly Button open,again,close;readonly FlowLayoutPanel tabs;readonly Panel host;readonly Label hint;
+    readonly ComboBox target,commands;readonly Button open,again,close,account;readonly FlowLayoutPanel tabs;readonly Panel host;readonly Label hint;
     readonly List<Session> sessions=new List<Session>();Session current;List<Record> servers=new List<Record>();
     static readonly string[] Texts={"df -h","free -h","uptime","top","systemctl --failed","journalctl -p err -n 50 --no-pager","ls -lah","ss -tulpn"};
     static readonly string[] Names={"Commandes utiles","Espace disque : df -h","Mémoire : free -h","Activité : uptime","Processus : top","Services en échec","Dernières erreurs","Fichiers : ls -lah","Ports ouverts : ss -tulpn"};
@@ -201,15 +201,17 @@ namespace SView {
       commands=UI.Combo(this,Names,0,0,88,230);
       commands.SelectedIndexChanged+=delegate{if(commands.SelectedIndex<=0)return;string c=Texts[commands.SelectedIndex-1];commands.SelectedIndex=0;if(current!=null)current.view.Insert(c);};
       W.Describe(commands,"Écrit la commande sans la lancer. Relisez-la puis appuyez sur Entrée.");
-      again=UI.Button(this,"Rouvrir",0,0,90,()=>{if(current==null)return;var s=current;Close(s);Start(s.record);});
+      again=UI.Button(this,"Rouvrir",0,0,90,()=>{if(current==null)return;current.view.Again();});
+      account=UI.Button(this,"Compte",0,0,90,()=>{if(target.SelectedIndex>=servers.Count)throw new Friendly("Choisissez d’abord un serveur.");if(W.AskShell(servers[target.SelectedIndex])!=null)Arrive();});
+      W.Describe(account,"Changer le compte Linux ou la clé SSH du terminal pour ce serveur.");
       close=UI.Button(this,"Fermer",0,0,84,()=>{if(current!=null)Close(current);});
       tabs=new FlowLayoutPanel{WrapContents=false,AutoScroll=false,BackColor=UI.Bg};Controls.Add(tabs);
       host=new Panel{BackColor=UI.Term,Name="cadre"};Controls.Add(host);
-      hint=UI.Label(host,"Choisissez un serveur puis cliquez sur « Ouvrir ».\n\nLe mot de passe ou la phrase secrète se tape dans le terminal. S-view ne les enregistre pas.\nCopier : sélection puis Ctrl+C. Coller : Ctrl+V ou clic droit.",24,20,720,130,11,false);
+      hint=UI.Label(host,"Choisissez un serveur puis cliquez sur « Ouvrir ».\n\nLe mot de passe ou la phrase secrète se tape dans le terminal. S-view ne les enregistre pas.\nCopier : sélection puis Ctrl+C. Coller : Ctrl+V ou clic droit. Zoom : Ctrl et molette.",24,20,720,130,11,false);
     }
     public int Open_Count{get{return sessions.Count(s=>s.view.Alive);}}
     public override void Arrange(int w,int h){
-      int a=w<900?196:260,b=w<900?186:240;Put(target,28,90,a,30);Put(open,38+a,86,90,36);Put(commands,138+a,90,b,30);
+      int a=w<1000?180:260,b=w<1000?190:240;Put(target,28,90,a,30);Put(open,38+a,86,90,36);Put(account,138+a,86,90,36);Put(commands,238+a,90,b,30);
       Put(close,w-28-84,86,84,36);Put(again,w-28-84-96,86,90,36);
       Put(tabs,28,130,w-56,38);Put(host,28,172,w-56,h-172);
       Put(hint,24,20,Math.Max(200,w-110),130);
@@ -227,7 +229,10 @@ namespace SView {
     public void Start(Record r){
       string exe,args,label;
       if(r==null){exe=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");args="-NoLogo";label="PowerShell";}
-      else{exe=Ssh.Exe();args=Ssh.Shell(r);label=r.name;}
+      else{
+        if(r.shell==""){r=W.AskShell(r);if(r==null)return;Arrive();}
+        exe=Ssh.Exe();args=Ssh.Shell(r);label=r.name;
+      }
       Add(label,r,v=>v.Run(exe,args));
     }
     public void Demo(string label,string text){Add(label,null,v=>v.Show(text));}
@@ -238,6 +243,7 @@ namespace SView {
       try{run(v);}catch{host.Controls.Remove(v);v.Dispose();throw;}
       s.tab=UI.Button(tabs,label,0,0,140,()=>Select(s));s.tab.Font=UI.Font(9.8f,true,W.Factor);s.tab.AutoEllipsis=true;s.tab.Margin=new Padding(0,0,W.Px(6),0);
       s.tab.Size=new Size(W.Px(150),W.Px(32));v.StateChanged=Update2;
+      v.Again=()=>{if(sessions.Contains(s)){Close(s);Start(r==null?null:W.Records.FirstOrDefault(x=>x.id==r.id)??r);}};
       sessions.Add(s);Select(s);
     }
     void Select(Session s){

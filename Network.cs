@@ -4,6 +4,7 @@ using System.Text;
 using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading.Tasks;
@@ -34,11 +35,11 @@ namespace SView {
                a.user.Length>255||a.key.Length>1024||a.user.Any(char.IsControl)||a.key.Any(char.IsControl))
                 throw new Friendly("Identifiants non valides.");
         }
-        static async Task<string> Read(HttpRequestMessage r,int expected) {
+        static async Task<string> Read(HttpRequestMessage r,int expected,string refused=null) {
             try {
                 using(var response=await Http.SendAsync(r,HttpCompletionOption.ResponseContentRead)) {
                     int code=(int)response.StatusCode;
-                    if(code==401||code==403)throw new Friendly("Accès refusé. Vérifiez l’identifiant et le mot de passe d’application ou la clé.");
+                    if(code==401||code==403)throw new Friendly(refused!=null?code==403?"LWS refuse l’adresse Internet de cet ordinateur. Ajoutez-la dans les adresses autorisées, puis réessayez.":refused:"Accès refusé. Vérifiez l’identifiant et le mot de passe d’application ou la clé.");
                     if(code==405)throw new Friendly("Cette adresse ne donne pas accès aux fichiers. Indiquez l’adresse d’accueil de votre Nextcloud.");
                     if(code>=300&&code<400)throw new Friendly("Redirection refusée. Vérifiez l’adresse HTTPS finale.");
                     if(code==404)throw new Friendly("Service ou dossier introuvable.");
@@ -57,12 +58,38 @@ namespace SView {
             using(var r=new HttpRequestMessage(HttpMethod.Get,"https://api.lws.net/v1/hosting/0/list")){
                 r.Headers.Add("X-Auth-Login",a.user);
                 r.Headers.Add("X-Auth-Pass",a.key);
-                var json=await Read(r,200);
+                var json=await Read(r,200,"LWS refuse cette clé. Vérifiez le numéro client et la clé API.");
                 object result=await Task.Run(()=>ParseHosts(json));
                 if(version!=lwsVersion)throw new Friendly("Session expirée.");
                 if(input!=null){lws=input;lwsVersion++;}
                 return result;
             }
+        }
+        /// VPS du compte LWS, avec une clé en lecture seule.
+        public async Task<List<Vps>> Servers(string token){
+            if(String.IsNullOrWhiteSpace(token)||token.Length>1024||token.Any(c=>c<=32||c>126))throw new Friendly("Clé VPS non valide.");
+            using(var r=new HttpRequestMessage(HttpMethod.Get,"https://panelkvm.lws.net/api/v1/servers?per_page=100")){
+                r.Headers.Authorization=new AuthenticationHeaderValue("Bearer",token);
+                r.Headers.Accept.ParseAdd("application/json");
+                string json=await Read(r,200,"LWS refuse cette clé VPS. Vérifiez-la et vérifiez que l’accès API est activé.");
+                return ParseServers(json);
+            }
+        }
+        public static List<Vps> ParseServers(string json){
+            Dictionary<string,object> o=null;
+            try{o=Json.Create().DeserializeObject(json) as Dictionary<string,object>;}catch(ArgumentException){}catch(InvalidOperationException){}
+            if(o==null||!o.ContainsKey("data")||!(o["data"] is object[]))throw new Friendly("Liste des VPS LWS inattendue.");
+            var list=new List<Vps>();
+            foreach(object item in (object[])o["data"]){
+                var row=item as Dictionary<string,object>;if(row==null)continue;
+                Func<string,string> get=k=>{object v;string s=row.TryGetValue(k,out v)?v as string:null;return s==null?"":new string(s.Where(c=>!char.IsControl(c)).ToArray()).Trim();};
+                DateTimeOffset end;string raw=get("expires_at");
+                IPAddress ip;string host=IPAddress.TryParse(get("ipv4"),out ip)?ip.ToString():"";
+                string name=get("name"),plan=get("commercial_name");if(name=="")name="VPS "+get("vmid");
+                list.Add(new Vps{name=name.Length>100?name.Substring(0,100):name,plan=plan.Length>160?plan.Substring(0,160):plan,ip=host,
+                    date=DateTimeOffset.TryParse(raw,Inv,DateTimeStyles.None,out end)?end.ToString("yyyy-MM-dd",Inv):""});
+            }
+            return list;
         }
         public static object ParseHosts(string json) {
             var obj=Json.Create().DeserializeObject(json) as Dictionary<string,object>;
@@ -80,7 +107,9 @@ namespace SView {
                 DateTime parsed;
                 if(!DateTime.TryParseExact(date,"yyyy-MM-dd",Inv,DateTimeStyles.None,out parsed))date=null;
                 string plan=row.ContainsKey("package")?row["package"] as string:null;
-                results.Add(new {domain=domain,date_expiration=date,package=plan});
+                string renew=null;var auto=row.ContainsKey("autorenew")?row["autorenew"] as Dictionary<string,object>:null;
+                if(auto!=null&&auto.ContainsKey("payment")&&auto["payment"] is string&&(string)auto["payment"]!="")renew=(string)auto["payment"]=="aucun"?"manual":"auto";
+                results.Add(new {domain=domain,date_expiration=date,package=plan,renew=renew});
             }
             return results;
         }

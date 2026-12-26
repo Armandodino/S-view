@@ -22,6 +22,9 @@ namespace SView {
     [DllImport("advapi32.dll",EntryPoint="CredDeleteW",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool CredDelete(string target,uint type,uint flags);
     [DllImport("advapi32.dll")] static extern void CredFree(IntPtr c);
     const uint Generic=1,LocalMachine=2;
+    /// Clé ouverte par le mot de passe de S-view. Null : aucun mot de passe, ou application verrouillée.
+    public static byte[] Key;
+    static readonly byte[] Mark={0x53,0x56,0x31,0x00};
     static string Name(string key){return "S-view/"+key;}
     public static string Origin(string url){
       Uri u;
@@ -30,7 +33,7 @@ namespace SView {
     public static void Write(string key,Login a){
       string origin=Origin(a.url);
       if(Memory!=null){Memory[key]=new Login{user=a.user,key=a.key,url=origin};return;}
-      byte[] secret=Encoding.Unicode.GetBytes(a.key);
+      byte[] secret=Key==null?Encoding.Unicode.GetBytes(a.key):Join(Mark,Guard.Seal(Key,Encoding.UTF8.GetBytes(a.key)));
       if(secret.Length>2560)throw new Friendly("Ce mot de passe est trop long pour le coffre de Windows.");
       var c=new Credential{Type=Generic,Persist=LocalMachine,BlobSize=(uint)secret.Length};
       try{
@@ -43,8 +46,22 @@ namespace SView {
         Array.Clear(secret,0,secret.Length);
       }
     }
+    static byte[] Bytes(IntPtr p,int n){var b=new byte[n];Marshal.Copy(p,b,0,n);return b;}
+    static byte[] Join(byte[] a,byte[] b){var r=new byte[a.Length+b.Length];a.CopyTo(r,0);b.CopyTo(r,a.Length);return r;}
+    static string Secret(byte[] blob){
+      bool sealed1=blob.Length>4&&blob[0]==Mark[0]&&blob[1]==Mark[1]&&blob[2]==Mark[2]&&blob[3]==Mark[3];
+      if(!sealed1)return Encoding.Unicode.GetString(blob);
+      var body=new byte[blob.Length-4];Array.Copy(blob,4,body,0,body.Length);
+      var plain=Guard.Open(Key,body);return plain==null?"":Encoding.UTF8.GetString(plain);
+    }
     /// Renvoie null si rien n'est enregistré pour cette adresse précise.
     public static Login Read(string key,string url){
+      var a=ReadRaw(key);
+      if(a==null||a.url!=Origin(url))return null;
+      a.url=url;return a;
+    }
+    /// Accès enregistré, avec l'adresse d'origine telle qu'elle est liée au secret.
+    public static Login ReadRaw(string key){
       Login a=null;
       if(Memory!=null){Login m;if(Memory.TryGetValue(key,out m))a=new Login{user=m.user,key=m.key,url=m.url};}
       else{
@@ -52,11 +69,10 @@ namespace SView {
         if(!CredRead(Name(key),Generic,0,out p))return null;
         try{
           var c=(Credential)Marshal.PtrToStructure(p,typeof(Credential));
-          a=new Login{user=Marshal.PtrToStringUni(c.UserName)??"",key=c.BlobSize==0?"":Marshal.PtrToStringUni(c.Blob,(int)c.BlobSize/2),url=Marshal.PtrToStringUni(c.Comment)??""};
+          a=new Login{user=Marshal.PtrToStringUni(c.UserName)??"",key=c.BlobSize==0?"":Secret(Bytes(c.Blob,(int)c.BlobSize)),url=Marshal.PtrToStringUni(c.Comment)??""};
         }finally{CredFree(p);}
       }
-      if(a==null||a.key==""||a.url!=Origin(url))return null;
-      a.url=url;return a;
+      return a==null||a.key==""?null:a;
     }
     public static void Delete(string key){
       if(Memory!=null){Memory.Remove(key);return;}

@@ -92,11 +92,18 @@ namespace SView {
       if(path.Length>240||path.IndexOfAny(new[]{'"','%','\r','\n'})>=0||path.StartsWith("-",StringComparison.Ordinal))throw new Friendly("Chemin de clé SSH invalide.");
       return path;
     }
+    /// Clés privées présentes dans le dossier habituel d’OpenSSH. Seuls les noms sont lus.
+    public static string[] Keys(){
+      try{
+        string d=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".ssh");
+        return Directory.Exists(d)?Directory.GetFiles(d,"*.pub").Select(f=>f.Substring(0,f.Length-4)).Where(File.Exists).OrderBy(f=>f).ToArray():new string[0];
+      }catch(IOException){return new string[0];}catch(UnauthorizedAccessException){return new string[0];}
+    }
     /// Ligne de commande du terminal : chaque valeur est validée, aucune commande distante n’est ajoutée.
     public static string Shell(Record r){
       var t=new Target{host=r.host,port=r.port,user=r.shell==""?r.user:r.shell};Validate(t);
       string key=KeyFile(r.key);
-      return (key==""?"":"-i \""+key+"\" ")+"-o ServerAliveInterval=30 -p "+t.port.ToString(CultureInfo.InvariantCulture)+" -l "+t.user+" -- "+t.host;
+      return "-t "+(key==""?"":"-i \""+key+"\" -o IdentitiesOnly=yes ")+"-o ServerAliveInterval=30 -p "+t.port.ToString(CultureInfo.InvariantCulture)+" -l "+t.user+" -- "+t.host;
     }
     public static Metrics Measure(Target t,string files="") {
       Validate(t);
