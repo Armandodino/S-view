@@ -83,7 +83,14 @@ namespace SView {
                     Vault.Write(essai,new Login{user="é@exemple.com",key="clé fictive",url="https://cloud.example/"});
                     var lu=Vault.Read(essai,"https://cloud.example/apps/files");
                     Require(lu!=null&&lu.user=="é@exemple.com"&&lu.key=="clé fictive"&&Vault.Read(essai,"https://autre.example/")==null);
-                }finally{Vault.Delete(essai);}
+                    // Avec un mot de passe S-view : lisible avec la clé, illisible sans elle ou avec une autre.
+                    var cle=Guard.Random(32);Vault.Key=cle;
+                    Vault.Write(essai,new Login{user="u",key="secret chiffré",url="https://cloud.example/"});
+                    Require(Vault.Read(essai,"https://cloud.example/").key=="secret chiffré");
+                    Vault.Key=null;Require(Vault.Read(essai,"https://cloud.example/")==null);
+                    Vault.Key=Guard.Random(32);Require(Vault.Read(essai,"https://cloud.example/")==null);
+                    Vault.Key=null;
+                }finally{Vault.Key=null;Vault.Delete(essai);}
                 Require(Vault.Read(essai,"https://cloud.example/")==null);
             }
             Require(Sites.Address("exemple.com")=="https://exemple.com/"&&Sites.Address(" ")=="");
