@@ -172,7 +172,7 @@ namespace SView {
       W.Describe(files,"Choisir les fichiers dont la présence est vérifiée sur ce serveur.");
       net=new Trend(new List<Reading>(),true);res=new Trend(new List<Reading>(),false);Controls.Add(net);Controls.Add(res);
       disks=Table(this,new[]{"Disque","Utilisé"},new[]{42,58},new[]{60,110});
-      procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{90,58,58});
+      procs=Table(this,new[]{"Programme","CPU","RAM"},new[]{52,24,24},new[]{104,54,54});
       checks=Table(this,new[]{"Contrôle","État"},new[]{62,38},new[]{110,70});
       empty=UI.Label(this,"Aucun serveur. Cliquez sur « + Serveur » pour ajouter une adresse et un utilisateur SSH.",300,150,560,50,11,false);
       list.SelectionChanged+=delegate{if(list.CurrentRow!=null&&list.CurrentRow.Tag is Record&&list.CurrentRow.Tag!=current)Show((Record)list.CurrentRow.Tag);};
