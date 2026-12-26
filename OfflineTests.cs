@@ -39,6 +39,16 @@ namespace SView {
             Vault.Write("a",new Login{user="u",key="k",url="https://cloud.example/x"});
             Require(Vault.Read("a","https://CLOUD.example/y").key=="k"&&Vault.Read("a","https://autre.example/")==null);
             Vault.Delete("a");Require(Vault.Read("a","https://cloud.example/")==null);
+            if(Environment.OSVersion.Platform==PlatformID.Win32NT){
+                Vault.Memory=null;
+                string essai="essai-"+Guid.NewGuid().ToString("N");
+                try{
+                    Vault.Write(essai,new Login{user="é@exemple.com",key="clé fictive",url="https://cloud.example/"});
+                    var lu=Vault.Read(essai,"https://cloud.example/apps/files");
+                    Require(lu!=null&&lu.user=="é@exemple.com"&&lu.key=="clé fictive"&&Vault.Read(essai,"https://autre.example/")==null);
+                }finally{Vault.Delete(essai);}
+                Require(Vault.Read(essai,"https://cloud.example/")==null);
+            }
             Require(Sites.Address("exemple.com")=="https://exemple.com/"&&Sites.Address(" ")=="");
             Reject(()=>Sites.Address("http://exemple.com"));Reject(()=>Sites.Address("file:///c:/x"));Reject(()=>Sites.Address("https://a:b@exemple.com"));
             Require(Sites.Describe(200,120,60,null).ok&&Sites.Describe(403,1,null,null).ok);
