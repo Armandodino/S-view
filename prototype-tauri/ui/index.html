@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>S-view</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div class="headline"><h1 title="S pour serveurs">S-view</h1><div id="today"></div></div>
+    <div class="actions" id="actions"></div>
+  </header>
+  <div id="notice" role="status"></div>
+  <section id="onboard" hidden></section>
+  <section class="layout" hidden>
+    <article class="glass subscriptions">
+      <div class="heading">
+        <h2>Abonnements <span id="count"></span></h2>
+        <div class="tools">
+          <label class="search"><span id="mag"></span><input id="q" placeholder="Rechercher" type="search" aria-label="Rechercher un abonnement" maxlength="100"></label>
+          <button id="filter" class="round" data-act="filters" aria-label="Filtrer et trier" title="Filtrer et trier"></button>
+        </div>
+      </div>
+      <div id="summary"></div>
+      <div id="applied"></div>
+      <div id="rows"></div>
+    </article>
+    <aside>
+      <article class="glass" id="servers"></article>
+      <article class="glass" id="cloud"></article>
+    </aside>
+  </section>
+  <footer id="foot"></footer>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"><div id="inside"></div></dialog>
+<input type="file" id="upload" accept="application/json,.json" hidden>
+<div role="status" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

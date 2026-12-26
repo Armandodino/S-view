@@ -1,0 +1,107 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Drawing;
+using System.Windows.Forms;
+using SView;
+public class WindowTest {
+  static void Shot(ScaledForm w,string file){
+    using(var img=new Bitmap(w.Width,w.Height)){
+      w.DrawToBitmap(img,new Rectangle(0,0,w.Width,w.Height));
+      img.Save(Path.Combine(Environment.CurrentDirectory,"native-"+file+".png"),System.Drawing.Imaging.ImageFormat.Png);
+    }
+  }
+  static void Assert(bool ok,string message){if(!ok)throw new Exception(message);}
+  static void Layout(ScaledForm w){
+    var all=w.Controls.Cast<Control>().Where(c=>c.Visible).ToArray();
+    foreach(Control c in all){
+      Assert(w.ClientRectangle.Contains(c.Bounds),w.Text+" débordement "+c.Text+" "+c.Bounds+" fenêtre "+w.ClientRectangle);
+      if(c is Button||c is CheckBox||c is ComboBox){
+        var lines=c is ComboBox?((ComboBox)c).Items.Cast<string>().ToArray():new string[]{c.Text};
+        foreach(var text in lines){
+          var sz=TextRenderer.MeasureText(text,c.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
+          Assert(sz.Width+w.Px(c is ComboBox?25:c is CheckBox?26:10)<=c.Width&&sz.Height+2<=c.Height,"Libellé tronqué "+text+" "+c.Bounds+" "+sz);
+        }
+      }
+      if(c is Label&&c.Text.Length>0){
+        var sz=TextRenderer.MeasureText(c.Text,c.Font,new Size(c.Width,5000),TextFormatFlags.WordBreak|TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix);
+        Assert(sz.Height<=c.Height+2,"Libellé trop haut "+c.Text+" "+c.Bounds+" "+sz);
+      }
+      if(c is DataGridView){
+        foreach(DataGridViewColumn col in ((DataGridView)c).Columns){
+          var sz=TextRenderer.MeasureText(col.HeaderText,((DataGridView)c).ColumnHeadersDefaultCellStyle.Font,Size.Empty,TextFormatFlags.NoPadding);
+          Assert(sz.Width+w.Px(13)<=col.Width,"En-tête tronqué "+col.HeaderText);
+        }
+      }
+      foreach(Control other in all){
+        if(c==other||c is DataGridView||other is DataGridView)continue;
+        Assert(!c.Bounds.IntersectsWith(other.Bounds),"Chevauchement "+c.Text+" / "+other.Text);
+      }
+    }
+  }
+  static void Scales(ScaledForm d,string name){
+    d.MaximumSize=new Size(3000,2000);
+    foreach(int dpi in new[]{100,125,150,175,200}){
+      d.Fit(dpi/100f,new Rectangle(0,0,2560,1600),true);d.Update();Layout(d);if(dpi==150)Console.WriteLine(name+" zoom demandé 150, obtenu "+d.Factor+" / "+d.ClientSize+" / "+d.Size);
+      if(dpi==150)Shot(d,name);
+    }
+    d.Fit(1.5f,new Rectangle(0,0,1366,728),true);Layout(d);
+    d.Fit(2f,new Rectangle(0,0,1024,720),true);Layout(d);
+    d.Fit(1f,new Rectangle(0,0,1366,728),true);
+  }
+  static void Dialog(MainWindow f,string caption,string name){
+    Exception error=null;
+    bool done=false;
+    using(var tick=new Timer{Interval=50}){
+      tick.Tick+=delegate{
+        var w=Application.OpenForms.OfType<ScaledForm>().FirstOrDefault(d=>d!=f);
+        if(w==null)return;
+        tick.Stop();w.Opacity=0;
+        try{Scales(w,name);done=true;}catch(Exception e){error=e;}finally{w.Close();}
+      };
+      tick.Start();f.Controls.OfType<Button>().Single(c=>c.Text.Contains(caption)).PerformClick();
+    }
+    if(error!=null)throw error;
+    Assert(done,"Dialogue absent "+caption);
+  }
+  [STAThread] public static int Main(){
+    try{return Test();}
+    catch(Exception e){Console.Error.WriteLine(e.ToString());return 1;}
+  }
+  static int Test(){
+    Application.EnableVisualStyles();
+    Application.SetCompatibleTextRenderingDefault(false);
+    var where=Path.Combine(Environment.CurrentDirectory,"essai-"+Guid.NewGuid().ToString("N").Substring(0,7));
+    var db=new Inventory(where);
+    var r=new Record{name="Serveur de test",user="suivi",host="192.0.2.1",date="2027-01-03",plan="VPS KVM"};
+    db.Write(r,null);
+    db.Write(new Record{name="domaine.example",type="domain",mode="auto",date="2027-03-01"},null);
+    db.Write(new Record{name="Nextcloud",type="cloud",date="2027-05-02"},null);
+    db=new Inventory(where);
+    if(db.Rows.Count!=3||db.Rows[0].name!=r.name)throw new Exception("Record error");
+    var transfer=new Inventory(Path.Combine(where,"other"));
+    if(transfer.Import(Path.Combine(where,"registre.json"))!=3||transfer.Import(Path.Combine(where,"registre.json"))!=0)throw new Exception("Import");
+    string cal=MainWindow.Calendar(db.Rows);
+    if(!cal.Contains("BEGIN:VALARM")||!cal.Contains("20270103"))throw new Exception("Calendrier");
+    using(var f=new MainWindow(where)){
+      f.ShowInTaskbar=false;f.Opacity=0;f.Show();
+      Application.DoEvents();if(f.Count!=3||f.Text!="S-view")throw new Exception("UI");
+      Scales(f,"tableau");
+      f.ClientSize=new Size(850,480);Layout(f);Shot(f,"compact");
+      f.ClientSize=new Size(1110,680);
+      Dialog(f,"Ajouter","fiche");
+      Dialog(f,"Mises à jour","versions");
+      Dialog(f,"Serveurs SSH","ssh");
+      Dialog(f,"Connexion LWS","lws");
+      Dialog(f,"Nextcloud","cloud");
+      Dialog(f,"Aide","aide");
+      var b=f.Controls.OfType<TextBox>().First();b.Text="Nextcloud";Application.DoEvents();if(f.Count!=1)throw new Exception("Recherche");
+      b.Text="";if(f.Count!=3)throw new Exception("Recherche");
+      f.Close();
+    }
+    using(var blank=new MainWindow(Path.Combine(where,"empty"))){
+      blank.ShowInTaskbar=false;blank.Opacity=0;blank.Show();Scales(blank,"vide");Shot(blank,"accueil");blank.Close();
+    }
+    Console.WriteLine("OK - 100/125/150/175/200 %, 6 dialogues, vide, fenêtre native, lecture et enregistrement, import, doublons, recherche et rappels.");return 0;
+  }
+}

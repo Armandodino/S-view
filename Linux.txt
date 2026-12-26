@@ -1,0 +1,6 @@
+export LC_ALL=C
+up=$(awk '{print int($1)}' /proc/uptime) || exit 2
+ram=$(awk '/^MemTotal:/{t=$2}/^MemAvailable:/{a=$2;found=1}END{if(t>0 && found)print int((t-a)*100/t);else exit 2}' /proc/meminfo) || exit 2
+disk=$(df -Pk / | awk 'END{gsub(/%/,"",$5);print $5}') || exit 2
+load=$(awk '{print $1}' /proc/loadavg) || exit 2
+printf 'LWSMETRICS %s %s %s %s\n' "$up" "$ram" "$disk" "$load"

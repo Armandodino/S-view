@@ -1,0 +1,184 @@
+// À exécuter avec Node.js et Playwright sur un poste équipé de Microsoft Edge.
+const { chromium } = require('playwright');
+const { pathToFileURL } = require('node:url');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const src = pathToFileURL(path.resolve(process.argv[2] || __dirname + '/../ui/index.html')).href;
+const out = process.argv[3] || '';
+(async () => {
+    const browser = await chromium.launch({ channel: 'msedge', headless: true });
+    try {
+        const page = await browser.newPage({ viewport: { width: 1366, height: 850 }, acceptDownloads: true });
+        page.setDefaultTimeout(9000);
+        let errors = [];
+        page.on('pageerror', e => { errors.push(e); console.error(e); });
+        page.on('console', msg => { if (msg.type() === 'error')
+            console.log('error', msg.text()); });
+        const a = act => page.locator('[data-act="' + act + '"]').first().click();
+        const input = (name, val) => page.locator('input[name="' + name + '"]').fill(val);
+        const submit = () => page.locator('dialog button[type=submit]').click();
+        const from = async () => { await page.goto(src); await page.waitForSelector('h1'); };
+        const snap = async (name) => { if (out)
+            await page.screenshot({ path: path.join(out, name + '.png'), animations: 'disabled', fullPage: true }); };
+        await from();
+        assert.equal(await page.title(), 'S-view');
+        assert.equal(await page.locator('h1').innerText(), 'S-view');
+        await snap('ouverture');
+        const styleText = (await page.locator("style").allTextContents()).join(" ") || fs.readFileSync(path.join(__dirname,"../ui/style.css"),"utf8");
+        assert.ok(!/gradient\(/i.test(styleText));
+        const grey = await page.locator('html').evaluate(el=>getComputedStyle(el).backgroundColor);
+        assert.equal(grey,'rgb(32, 32, 32)');
+        assert.equal(await page.locator('.sub').count(),0);
+        assert.equal(await page.locator('.choice').count(),4);
+        assert.equal(await page.locator('.layout').isVisible(), false);
+        assert.equal(await page.locator('body').innerText().then(t=>t.includes('192.0.2.10')),false);
+        await page.locator('[data-act="new:domain"]').first().hover();
+        await page.waitForTimeout(260);
+        await snap('survol');
+        const hover=await page.locator('.choice').evaluateAll(list=>list.map(el=>getComputedStyle(el).backgroundColor));
+        assert.notEqual(hover[0],hover[1]);
+        await a('new:domain');
+        assert.equal(await page.inputValue('#edit [name=type]'),'domain');
+        await a('close');
+        await a('new:cloud');
+        assert.equal(await page.inputValue('#edit [name=type]'),'cloud');
+        await a('close');
+        await page.setViewportSize({width:390,height:830});
+        await snap('ouverture390');
+        await page.setViewportSize({width:1366,height:850});
+        await a('switch');
+        await snap('vue');
+        assert.equal(await page.locator('.sub').count(), 7);
+        for (let [width, height] of [[1280, 760], [1024, 720], [880, 660], [760, 810], [390, 844], [360, 760]]) {
+            await page.setViewportSize({ width, height });
+            const content = await page.evaluate(() => document.documentElement.scrollWidth);
+            assert.ok(content <= width, content + ' > ' + width);
+            if ([390, 1024].includes(width))
+                await snap('vue' + width);
+        }
+        await page.setViewportSize({ width: 1280, height: 785 });
+        await a('soon');
+        assert.equal(await page.locator('.sub').count(), 3);
+        await a('reset');
+        await a('filters');
+        await page.selectOption('#filters [name=type]', 'domain');
+        await submit();
+        assert.equal(await page.locator('.sub').count(), 3);
+        await a('reset');
+        await page.fill('#q', 'vps');
+        assert.equal(await page.locator('.sub').count(), 3);
+        await a('reset');
+        await a('detail:sample0');
+        await snap('detail');
+        assert.ok((await page.locator('dialog').innerText()).includes('42 %'));
+        await a('close');
+        await a('files');
+        await a('folder:3');
+        await page.waitForSelector('text=archives.zip');
+        await a('up');
+        await a('close');
+        await a('switch');
+        assert.equal(await page.locator('.sub').count(), 0);
+        await a('new:vps');
+        await snap('ajout');
+        await page.click('#sshFields summary');
+        await input('name', 'Mon VPS');
+        await input('date','31/02/2026');
+        await submit();
+        assert.match(await page.innerText('#problem'),/jour\/mois/);
+        await input('date','01/03/2026');
+        await input('host', '-V');
+        await input('user', 'suivi');
+        await submit();
+        assert.match(await page.innerText('#problem'), /hôte/);
+        await input('host', '192.0.2.40');
+        await submit();
+        assert.equal(await page.locator('.sub').count(), 1);
+        await page.reload();
+        await page.waitForSelector('.sub');
+        assert.equal(await page.locator('.sub').count(), 1);
+        await page.click('.sub');
+        await page.click('button[data-act^="edit:"]');
+        assert.equal(await page.inputValue('#dateText'),'01/03/2026');
+        await input('name', 'Serveur édité');
+        await submit();
+        await a('new');
+        await page.selectOption('#edit [name=type]', 'domain');
+        await input('name', 'exemple.test');
+        await submit();
+        assert.equal(await page.locator('.sub').count(), 2);
+        await a('calendar');
+        let p = page.waitForEvent('download');
+        await a('ical:');
+        let file = await (await p).path();
+        const txt = fs.readFileSync(file, 'utf8');
+        assert.equal((txt.match(/BEGIN:VALARM/g) || []).length, 3);
+        assert.ok(txt.includes('Serveur édité'));
+        assert.ok(txt.includes('PRODID:-//S-view//Echeances LWS//FR'));
+        assert.equal((await p).suggestedFilename(), 'S-view-Echeances.ics');
+        assert.ok(!txt.includes('exemple.test'));
+        await a('settings');
+        p = page.waitForEvent('download');
+        await a('inventory');
+        file = await (await p).path();
+        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+        assert.equal(data.records.length, 2);
+        assert.equal((await p).suggestedFilename(), 'S-view-Abonnements.json');
+        await page.locator('.sub').first().click();
+        await page.click('button[data-act^="edit:"]');
+        await page.click('button[data-act^="remove:"]');
+        await page.click('button[data-act^="delete:"]');
+        assert.equal(await page.locator('.sub').count(), 1);
+        await a('settings');
+        await page.setInputFiles('#upload', { name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) });
+        await a('confirmImport');
+        assert.equal(await page.locator('.sub').count(), 2);
+        await a('settings');
+        await a('mode');
+        await a('switch');
+        assert.equal(await page.locator('.sub').count(), 7);
+        await a('switch');
+        assert.equal(await page.locator('.sub').count(), 2);
+        console.log('OK — affichage, recherche, filtres, dates, détails, création, édition, suppression, stockage, import et rappels.');
+        await page.addInitScript(() => {
+            window.__TAURI__ = { core: { invoke: async (method, args) => {
+                        if (method === 'hosting')
+                            return [{ domain: 'app.example', date_expiration: '2027-06-01', package: 'Offre LWS', lws_domain: true }];
+                        if (method === 'dav')
+                            return { used: 1950000000, free: 48000000000, entries: [{ name: '<test&>.zip', modified: Date.now(), size: 562 }] };
+                        if (method === 'metrics')
+                            return { uptime: 6200, ram: 23, disk: 18, load: 0.3 };
+                        if (method === 'disconnect')
+                            return;
+                        throw Error('Commande inattendue');
+                    } } };
+        });
+        await page.reload();
+        await page.waitForSelector('.sub');
+        await snap('personnel');
+        await a('settings');
+        await page.click('dialog [data-act="connect:lws"]');
+        await input('user', '123');
+        await input('key', 'dummy-secret-test');
+        await submit();
+        await page.waitForSelector('text=app.example');
+        assert.equal(await page.locator('.sub').count(), 3);
+        await a('settings');
+        await page.click('dialog [data-act="connect:cloud"]');
+        await input('url', 'https://cloud.example/dav/');
+        await input('user', 'test');
+        await input('key', 'dummy-secret-test');
+        await submit();
+        assert.ok((await page.innerText('#cloud')).includes('<test&>.zip'));
+        await a('refresh');
+        assert.equal(await page.locator('.sub').count(), 3);
+        assert.match(await page.innerText('#servers'), /23 %/);
+        assert.ok(!JSON.stringify(await page.evaluate(() => Object.entries(localStorage))).includes('dummy-secret-test'));
+        assert.equal(errors.length, 0);
+        console.log('OK — interface avec réponses simulées LWS, WebDAV et SSH, aucun secret dans localStorage.');
+    }
+    finally {
+        await browser.close();
+    }
+})().catch(e => { console.error(e); process.exitCode = 1; });

@@ -1,0 +1,6 @@
+{
+ "identifier": "main-local",
+ "description": "Interface locale uniquement",
+ "windows": ["main"],
+ "permissions": []
+}

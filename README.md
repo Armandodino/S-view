@@ -1,0 +1,81 @@
+# S-view
+
+**Suivre ses abonnements, ses serveurs et ses sauvegardes depuis Windows.** Le S de S-view signifie « serveurs ».
+
+S-view rassemble dans une même fenêtre les dates de renouvellement LWS, les mesures de vos serveurs Linux et la liste des sauvegardes Nextcloud. Le tableau fonctionne hors connexion. La consultation des services distants est facultative.
+
+![Tableau de S-view avec trois fiches fictives](docs/apercu.png)
+
+*Capture de l’application avec les données fictives des tests. Le registre est vide au premier démarrage.*
+
+## Installation
+
+Téléchargez **S-view-Setup-x64.exe** dans les [versions de S-view](https://github.com/Armandodino/S-view/releases/latest). Fermez S-view, lancez le programme puis ouvrez S-view depuis le menu Démarrer. Windows 10 ou 11 x64 et .NET Framework 4.8 sont nécessaires. L’installation s’effectue pour votre compte Windows.
+
+Si vous utilisez la version 0.1, installez la 0.2.0 par-dessus. Aucune désinstallation préalable n’est nécessaire. Le registre reste dans `%LOCALAPPDATA%\S-view\Registre\registre.json`. Pour conserver une copie, utilisez **Exporter**.
+
+## Commencer en trois étapes
+
+1. Cliquez sur **Ajouter** et choisissez Serveur VPS, Domaine ou Nextcloud.
+2. Nommez le service. Saisissez l’échéance de votre abonnement dans LWS Panel. Si vous ne la connaissez pas encore, laissez la case de date décochée.
+3. Enregistrez. Les échéances proches apparaissent en haut du tableau. Un clic sur une ligne rouvre la fiche. **F1** ouvre l’aide complète.
+
+## À quoi sert chaque commande ?
+
+| Commande | Utilisation |
+| --- | --- |
+| Ajouter | Enregistrer le service, son offre, la date et le mode de renouvellement. Les champs SSH restent facultatifs. |
+| Importer | Ajouter les fiches d’un registre JSON S-view. Les doublons de même nom et de même type sont ignorés. |
+| Exporter | Créer une copie du registre complet, même si la liste est filtrée. Ce fichier peut contenir des noms d’utilisateurs et des adresses SSH. |
+| Rechercher | Filtrer par nom, offre ou adresse de serveur. |
+| Tous les services | Sélectionner un type de contrat, les échéances sous 30 jours, les dates dépassées ou les fiches sans date. |
+| Exporter les rappels | Produire un calendrier ICS à importer dans votre agenda, avec alarmes à J−30, J−7 et J−1. |
+| Connexion LWS | Lire les hébergements depuis le compte LWS et conserver les fiches manuelles. |
+| Serveurs SSH | Vérifier un serveur Linux, tous les serveurs renseignés ou activer un relevé toutes les minutes. |
+| Nextcloud | Parcourir les dossiers par WebDAV et consulter les noms, volumes, dates de modification et quotas disponibles. |
+| Aide | Lire le guide intégré, y compris hors connexion. Survolez aussi les champs pour afficher une explication. |
+| Mises à jour | Vérifier la version installée, chercher une publication et choisir si elle doit être installée à la fermeture. |
+
+## Comment lire les données ?
+
+**Expiration** est la date d’échéance du contrat. **Délai** donne le nombre de jours restants. Une date passée reste visible jusqu’à sa correction. **Renouvellement** indique le choix enregistré localement. Le modifier ne déclenche aucun paiement. **État SSH** affiche le résultat du dernier relevé. Le détail indique la mémoire, le disque racine, la charge sur une minute et le temps de fonctionnement.
+
+L’API LWS consultée donne les échéances des hébergements associés à des domaines. Si le nom de domaine a son propre contrat, vérifiez sa date dans LWS Panel. Les échéances VPS et Nextcloud sont saisies manuellement. La présence d’un fichier dans Nextcloud ne confirme pas qu’il est restaurable.
+
+| Accès | Informations à fournir dans S-view uniquement | Fréquence dans l’application ouverte |
+| --- | --- | --- |
+| LWS | Numéro client sans le préfixe LWS-, clé API de production et adresse IP autorisée | À la connexion puis toutes les 6 h |
+| SSH | Hôte, utilisateur, port et client OpenSSH Windows configuré avec une clé et une empreinte d’hôte déjà vérifiée | Sur demande ou toutes les 60 s après activation |
+| Nextcloud | Adresse HTTPS WebDAV complète du dossier, identifiant et mot de passe d’application dédié | À l’ouverture du dossier, sur demande et toutes les 5 min |
+
+## Nouvelles versions
+
+S-view vérifie par défaut les versions stables de [Armandodino/S-view](https://github.com/Armandodino/S-view) à l’ouverture, puis toutes les six heures. Pour installer sans intervention lors des prochaines publications, ouvrez **Mises à jour**, cliquez sur **Vérifier**, contrôlez le nom du dépôt puis cochez **Installer à la fermeture de S-view**. La case est disponible une fois le dépôt identifié. Après l’installation, rouvrez S-view.
+
+L’accès aux publications est anonyme. Si le dépôt est privé ou si aucune version n’a été publiée, le tableau reste disponible. Le logiciel ne demande aucun jeton GitHub. L’installateur ne possède pas de signature Authenticode. Consultez [les garanties et limites](SECURITY.md).
+
+## Développement
+
+L’application distribuée est écrite en **C# Windows Forms** pour .NET Framework 4.8. Le dossier [prototype-tauri](prototype-tauri/) conserve la première version Rust et son interface web. Le programme Windows et les mises à jour sont construits à partir des sources C# de la racine.
+
+Sur Windows x64, installez Inno Setup 6 avec la traduction française puis exécutez ces commandes PowerShell à la racine.
+
+```powershell
+.\Compiler.ps1
+.\Verifier-Installation.ps1
+```
+
+Le premier script compile, teste et crée `native\S-view-Setup-x64.exe`. Le second installe les fichiers dans un dossier temporaire isolé et compare les empreintes. Les tests utilisent des données fictives et ne contactent aucun service.
+
+| Fichier | Rôle |
+| --- | --- |
+| SView.cs | Validation des fiches, registre local et contrôles visuels partagés |
+| MainWindow.cs, ScaledForm.cs | Tableau, formulaires, mise à l’échelle et aide intégrée |
+| Network.cs | Lecture des API LWS et WebDAV |
+| Ssh.cs, Linux.txt | Validation de la cible et relevé Linux en lecture seule |
+| Updates.cs | Recherche de versions, téléchargement, vérification et installation |
+| OfflineTests.cs, WindowTest.cs, UpdateTests.cs | Tests des connecteurs, de l’affichage et des mises à jour |
+| Windows.iss, app.manifest | Installation par utilisateur et prise en charge des écrans Windows |
+| .github/workflows/windows.yml | Contrôles des contributions et publication des versions stables |
+
+[Guide complet](Demarrage.txt) · [Préparer GitHub et publier](docs/PUBLICATION.md) · [Notes de version](CHANGELOG.md) · [Sécurité](SECURITY.md)

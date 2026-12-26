@@ -1,0 +1,5 @@
+/target/
+/gen/
+/S-view.exe
+*.local
+.env

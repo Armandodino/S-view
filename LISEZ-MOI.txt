@@ -1,0 +1,10 @@
+S-view pour Windows x64
+
+Pour installer l’application, utilisez S-view-Setup-x64.exe. Le ZIP est destiné au développement et à la publication.
+
+README.md présente les fonctions et les fichiers du projet. Le guide Demarrage.txt est aussi accessible avec F1 dans l’application.
+docs\PUBLICATION.md explique la préparation du dépôt Armandodino/S-view, les versions GitHub et les mises à jour.
+SECURITY.md décrit le stockage local et les vérifications du programme d’installation.
+CHANGELOG.md résume les changements par version.
+
+Le programme de bureau installé utilise C# et Windows Forms. Le prototype initial en Rust est conservé dans prototype-tauri.
