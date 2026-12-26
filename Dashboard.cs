@@ -46,7 +46,8 @@ namespace SView {
     protected override void OnPaint(PaintEventArgs e){
       base.OnPaint(e);
       var g=e.Graphics;
-      g.SmoothingMode=SmoothingMode.AntiAlias;
+      g.Clear(Draw.Behind(this));
+      Draw.Card(g,ClientRectangle,20*Math.Max(.6f,Math.Min(Width/400f,Height/200f)),UI.Panel,UI.Line);
       float u=Math.Max(.6f,Math.Min(Width/400f,Height/200f));
       int left=(int)(16*u),right=Width-left,top=(int)(75*u),bottom=Height-(int)(33*u);
       var colors=new[]{UI.Blue,UI.Good,UI.Alert};
@@ -74,7 +75,7 @@ namespace SView {
             float x=left+(right-left)*(float)((p.time-history[0].time).TotalSeconds/range);
             float y=bottom-(bottom-top)*(float)(value(p.data)/max);
             if(prev.HasValue)g.DrawLine(pen,prev.Value,new PointF(x,y));
-            g.FillEllipse(dot,x-2*u,y-2*u,4*u,4*u);prev=new PointF(x,y);
+            prev=new PointF(x,y);
           }
         }
       }

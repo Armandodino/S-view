@@ -88,6 +88,16 @@ public class WindowTest {
       points.Add(new Reading{time=DateTime.UtcNow.AddSeconds((i-18)*10),data=new Metrics{load=0.56,ram=48+i/3,disk=64,cpu=16+i%7*6,rx=20000+i%5*20000,tx=100000+i%3*30000,uptime=832400,files=new[]{"ok","empty"}}});
     }
     Vault.Memory=new System.Collections.Generic.Dictionary<string,Login>();
+    foreach(bool light in new[]{true,false}){
+      UI.Apply(light);
+      foreach(bool strong in new[]{true,false})foreach(int state in new[]{0,1,2,3}){
+        Color back,ink;RoundButton.Colors(strong,state!=3,state==1,state==2,out back,out ink);
+        double k=Draw.Contrast(back,ink);Assert(k>=4.5,"Contraste bouton "+light+" "+strong+" "+state+" "+k);
+      }
+      foreach(var back in new[]{UI.Bg,UI.Panel,UI.Btn,UI.Hover,UI.Select})foreach(var ink in new[]{UI.Ink,UI.Soft,UI.Alert,UI.Good})
+        Assert(Draw.Contrast(back,ink)>=4.5,"Contraste "+light+" "+back+" / "+ink+" "+Draw.Contrast(back,ink));
+      Assert(Draw.Contrast(UI.Alert,UI.OnAlert)>=4.5&&Draw.Contrast(UI.Term,UI.Ink)>=7,"Contraste alerte");
+    }
     var where=Path.Combine(Environment.CurrentDirectory,"essai-"+Guid.NewGuid().ToString("N").Substring(0,7));
     var db=new Inventory(where);
     var r=new Record{name="Serveur de test",user="suivi",host="192.0.2.1",date="2027-01-03",plan="VPS KVM",provider="Hébergeur",files="/srv/test"};
@@ -109,10 +119,10 @@ public class WindowTest {
       }
       bool light=UI.IsLight;
       f.SetTheme(light?"dark":"light");Assert(UI.IsLight!=light&&f.BackColor==UI.Bg,"Thème");
-      foreach(var c in All(f).Where(c=>c is Button||c is Label))Assert(c.ForeColor==UI.Ink||c.ForeColor==UI.Soft||c.ForeColor==UI.OnAccent||c.ForeColor==UI.Alert||c.ForeColor==UI.Good,"Couleur oubliée "+c.Text);
+      foreach(var c in All(f).Where(c=>c is Label))Assert(c.ForeColor==UI.Ink||c.ForeColor==UI.Soft||c.ForeColor==UI.OnAccent||c.ForeColor==UI.Alert||c.ForeColor==UI.Good,"Couleur oubliée "+c.Text);
       f.Go("Accueil");f.SetTheme(light?"light":"dark");Assert(UI.IsLight==light&&f.BackColor==UI.Bg,"Retour du thème");
-      f.Go("Abonnements");Dialog(f,"Ajouter","fiche");Dialog(f,"Mises à jour","versions");Dialog(f,"Aide","aide");
-      f.Go("Paramètres");Dialog(f,"Modifier","lws");
+      f.Go("Abonnements");Dialog(f,"Ajouter","fiche");
+      f.Go("Paramètres");Dialog(f,"Mises à jour","versions");Dialog(f,"Aide","aide");Dialog(f,"Modifier","lws");
       f.Go("Cloud");Dialog(f,"Connecter","cloud");
       f.Go("Serveurs");Dialog(f,"Contrôles","controles");
       f.Go("Abonnements");

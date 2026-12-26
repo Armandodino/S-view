@@ -48,7 +48,7 @@ namespace SView {
 
     Form Front(){return Form.ActiveForm??this;}
     static CheckBox Check(Control p,string text,bool value,int x,int y,int width){
-      var c=new CheckBox{Text=text,Checked=value,Location=new Point(x,y),Size=new Size(width,28),Font=UI.Font(10),ForeColor=UI.Ink,UseMnemonic=false};
+      var c=new Toggle{Text=text,Checked=value,Location=new Point(x,y),Size=new Size(width,28),Font=UI.Font(10),ForeColor=UI.Ink,UseMnemonic=false};
       p.Controls.Add(c);return c;
     }
     public static void OpenSite(string url){
@@ -189,7 +189,7 @@ namespace SView {
   }
   public partial class MainWindow {
     public sealed class SettingsPage : Page {
-      readonly DataGridView table;readonly Label note,look,auto,about,credits;readonly ComboBox theme;readonly CheckBox sites,servers,notify;readonly Button[] left;readonly Button addCloud,addServer,site;bool filling;
+      readonly DataGridView table;readonly Label note,look,auto,about,credits;readonly ComboBox theme;readonly CheckBox sites,servers,notify;readonly Button[] left;readonly Button addCloud,addServer,site,help;bool filling;
       public SettingsPage(MainWindow w):base(w,"Paramètres","Connexions, apparence et contrôles automatiques."){
         table=Table(this,new[]{"Connexion","Type","État"},new[]{40,20,40},new[]{140,90,140});
         note=UI.Label(this,"Les mots de passe mémorisés sont dans le coffre de Windows, jamais dans le registre.",28,0,632,26,10,false);
@@ -209,18 +209,20 @@ namespace SView {
         EventHandler change=delegate{if(!filling)Save();};sites.CheckedChanged+=change;servers.CheckedChanged+=change;notify.CheckedChanged+=change;
         about=UI.Label(this,"À propos",0,0,300,28,12,true);
         credits=UI.Label(this,"S-view "+MainWindow.Current.ToString(3)+"\nConçu et développé par Armando ANZAN\n© 2026 Armando ANZAN",0,0,420,66,10,false);
-        site=UI.Button(this,"Page du projet",0,0,136,()=>MainWindow.OpenSite("https://github.com/"+UpdateManager.Source));
+        site=UI.Button(this,"Page du projet",0,0,130,()=>MainWindow.OpenSite("https://github.com/"+UpdateManager.Source));
+        help=UI.Button(this,"Aide",0,0,70,W.ShowHelp);W.updates=UI.Button(this,"Mises à jour",0,0,130,()=>W.manager.Show(W));
       }
       public override void Arrange(int w,int h){
-        int th=Math.Max(130,h-88-46-34-226);
+        int th=Math.Max(104,h-88-46-34-212);
         Put(table,28,88,w-56,th);int y=88+th+10,x=28;
         foreach(var b in left){int bw=b==left[0]?96:b==left[1]?86:132;Put(b,x,y,bw,36);x+=bw+10;}
         Put(addServer,w-28-110,y,110,36);Put(addCloud,w-28-110-108,y,98,36);
-        y+=42;Put(note,28,y,w-56,28);y+=36;
+        y+=40;Put(note,30,y,w-58,26);y+=32;
         int half=(w-56-24)/2,r=28+half+24;
-        Put(auto,28,y,half,28);Put(sites,28,y+32,half,28);Put(servers,28,y+62,half,28);Put(notify,28,y+92,half,28);
-        Put(look,r,y,half,28);Put(theme,r,y+34,220,30);
-        Put(about,r,y+74,half-140,28);Put(credits,r,y+104,half,66);Put(site,r+half-136,y+67,136,34);
+        Put(auto,28,y,half,26);Put(sites,28,y+30,half,28);Put(servers,28,y+62,half,28);Put(notify,28,y+94,half,28);
+        Put(look,r,y,120,26);Put(theme,r+124,y-3,Math.Min(200,half-124),32);
+        Put(about,r,y+36,half,26);Put(credits,r,y+64,half,62);
+        Put(W.updates,r,y+130,120,34);Put(site,r+128,y+130,120,34);Put(help,r+256,y+130,60,34);
       }
       void Save(){var p=W.Prefs;p.sites=sites.Checked;p.servers=servers.Checked;p.notify=notify.Checked;p.theme=new[]{"auto","light","dark"}[theme.SelectedIndex];W.SavePrefs();}
       public override void Arrive(){

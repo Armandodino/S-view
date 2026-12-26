@@ -125,18 +125,18 @@ public sealed class SearchBox : TextBox {
   }
   public static class UI {
     // Toutes les valeurs d'un même thème sont distinctes : elles servent aussi à recolorer les contrôles ouverts.
-    public static Color Bg,Panel,Line,Soft,Ink,Alert,Btn,BtnLine,BtnHover,PrimaryHover,Head,Hover,Select,Side,Accent,Good,Term,Blue,OnAccent;
+    public static Color Bg,Panel,Line,Soft,Ink,Alert,Btn,BtnLine,BtnHover,PrimaryHover,Head,Hover,Select,Side,Accent,Good,Term,Blue,OnAccent,Track,OnAlert;
     public static bool IsLight;
     static Color C(int v){return Color.FromArgb(255,v>>16&255,v>>8&255,v&255);}
     static UI(){Palette(false);}
     static void Palette(bool light){
       IsLight=light;
-      int[] v=light?new[]{0xf7f7f8,0xffffff,0xe3e3e7,0x5c5c66,0x18181b,0xa35200,0xfefefe,0xd3d3d9,0xf0f0f3,0x33333a,0xf1f1f4,0xf6f6f9,0xdcefe6,0xfbfbfc,0x0a6b4b,0x0b7a56,0xfdfdfd,0x1f66b0,0xfffffe}
-                 :new[]{0x1f1f1f,0x2c2c2c,0x3f3f3f,0xbcbcbc,0xf3f3f3,0xf0bb74,0x353535,0x484848,0x464646,0xffffff,0x323232,0x373737,0x34493f,0x181818,0x5fc79b,0xa1d3ac,0x1a1a1a,0x89cbe3,0x101010};
+      int[] v=light?new[]{0xe8f0ec,0xfcfefd,0xd6e1db,0x4a5751,0x131d18,0x964405,0xd4e1da,0xb1c4ba,0xc2d3ca,0x0c7d58,0xfbfdfc,0xf0f5f2,0xcbe7da,0xe7efeb,0x0a6b4b,0x0a6f3c,0xfdfffe,0x1a5fa8,0xffffff,0xd2ddd7,0xfffffe}
+                 :new[]{0x0e1512,0x19221e,0x28332e,0xabb8b1,0xf4f8f6,0xfbbf24,0x28332d,0x43534b,0x37453e,0x86e8c0,0x1a231f,0x212b26,0x244a3b,0x0f1613,0x5fd3a2,0x62dd92,0x0b110e,0x86c8f2,0x07130d,0x2f3c35,0x1c1300};
       Bg=C(v[0]);Panel=C(v[1]);Line=C(v[2]);Soft=C(v[3]);Ink=C(v[4]);Alert=C(v[5]);Btn=C(v[6]);BtnLine=C(v[7]);BtnHover=C(v[8]);PrimaryHover=C(v[9]);
-      Head=C(v[10]);Hover=C(v[11]);Select=C(v[12]);Side=C(v[13]);Accent=C(v[14]);Good=C(v[15]);Term=C(v[16]);Blue=C(v[17]);OnAccent=C(v[18]);
+      Head=C(v[10]);Hover=C(v[11]);Select=C(v[12]);Side=C(v[13]);Accent=C(v[14]);Good=C(v[15]);Term=C(v[16]);Blue=C(v[17]);OnAccent=C(v[18]);Track=C(v[19]);OnAlert=C(v[20]);
     }
-    static Color[] All(){return new[]{Bg,Panel,Line,Soft,Ink,Alert,Btn,BtnLine,BtnHover,PrimaryHover,Head,Hover,Select,Side,Accent,Good,Term,Blue,OnAccent};}
+    static Color[] All(){return new[]{Bg,Panel,Line,Soft,Ink,Alert,Btn,BtnLine,BtnHover,PrimaryHover,Head,Hover,Select,Side,Accent,Good,Term,Blue,OnAccent,Track,OnAlert};}
     public static bool WindowsLight(){
       try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",0)??0)!=0;}
       catch(Exception e){if(e is System.Security.SecurityException||e is IOException||e is FormatException||e is InvalidCastException)return false;throw;}
@@ -147,7 +147,7 @@ public sealed class SearchBox : TextBox {
       if(light==IsLight)return false;
       var before=All();Palette(light);var after=All();
       var map=new Dictionary<int,Color>();for(int i=0;i<before.Length;i++)map[before[i].ToArgb()]=after[i];
-      foreach(Form f in Application.OpenForms.Cast<Form>().ToArray()){Recolor(f,map);TitleBar(f);f.Invalidate(true);}
+      foreach(Form f in Application.OpenForms.Cast<Form>().ToArray()){Recolor(f,map);TitleBar(f);Bars(f);f.Invalidate(true);}
       return true;
     }
     static Color Map(Color c,Dictionary<int,Color> map){Color n;return map.TryGetValue(c.ToArgb(),out n)?n:c;}
@@ -167,8 +167,11 @@ public sealed class SearchBox : TextBox {
         foreach(DataGridViewRow r in g.Rows){if(r.HasDefaultCellStyle)Recolor(r.DefaultCellStyle,map);foreach(DataGridViewCell x in r.Cells)if(x.HasStyle)Recolor(x.Style,map);}
       }
     }
-    static void TitleBar(Form w){if(!w.IsHandleCreated)return;int mode=IsLight?0:1;DwmSetWindowAttribute(w.Handle,20,ref mode,4);}
+    static void TitleBar(Form w){if(!w.IsHandleCreated)return;int mode=IsLight?0:1;DwmSetWindowAttribute(w.Handle,20,ref mode,4);int color=Bg.R|Bg.G<<8|Bg.B<<16;DwmSetWindowAttribute(w.Handle,35,ref color,4);}
     public static Font Font(float points,bool bold=false,float zoom=1){return new Font(bold?"Segoe UI Semibold":"Segoe UI",(points*4f/3f)*zoom,FontStyle.Regular,GraphicsUnit.Pixel);}
+    [DllImport("uxtheme.dll",CharSet=CharSet.Unicode)]static extern int SetWindowTheme(IntPtr hwnd,string app,string ids);
+    /// Barres de défilement de Windows, claires ou sombres selon le thème.
+    static void Bars(Control c){foreach(Control x in c.Controls){if(x is ScrollBar&&x.IsHandleCreated)SetWindowTheme(x.Handle,IsLight?"Explorer":"DarkMode_Explorer",null);Bars(x);}}
     [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int key,ref int value,int size);
     public static void Window(Form w,string title,int width,int height){
       w.Text=title;w.StartPosition=FormStartPosition.CenterParent;
@@ -181,29 +184,19 @@ public sealed class SearchBox : TextBox {
       p.Controls.Add(label);return label;
     }
     public static Button Button(Control p,string text,int x,int y,int width,Action action,bool primary=false){
-      var b=new Button{Text=text,FlatStyle=FlatStyle.Flat,Location=new Point(x,y),Size=new Size(width,36),Font=Font(9.8f,true),
-        BackColor=primary?Accent:Btn,ForeColor=primary?OnAccent:Ink,Cursor=Cursors.Hand,UseMnemonic=false};
-      b.FlatAppearance.BorderColor=primary?Accent:BtnLine;
-      b.FlatAppearance.MouseOverBackColor=primary?Good:BtnHover;
+      var b=new RoundButton(primary){Text=text,Location=new Point(x,y),Size=new Size(width,36),Font=Font(9.8f,true)};
       b.Click+=delegate{try{action();}catch(Exception ex){Error(p,ex);}};
       p.Controls.Add(b);return b;
     }
     public static TextBox Input(Control p,string text,int x,int y,int width,bool search=false){
       TextBox field=search?(TextBox)new SearchBox():new TextBox();
-      field.Text=text;field.BorderStyle=BorderStyle.FixedSingle;field.Location=new Point(x,y);field.Width=width;
-      field.BackColor=Panel;field.ForeColor=Ink;field.Font=Font(11);field.MaxLength=2048;
+      field.Text=text;field.BorderStyle=BorderStyle.None;field.Location=new Point(x,y);field.Width=width;
+      field.BackColor=Btn;field.ForeColor=Ink;field.Font=Font(11);field.MaxLength=2048;
       if(search)field.AccessibleName="Rechercher un service";
       p.Controls.Add(field);return field;
     }
     public static ComboBox Combo(Control p,string[] values,int index,int x,int y,int width){
-      var c=new ComboBox {DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(x,y),Width=width,BackColor=Panel,ForeColor=Ink,FlatStyle=FlatStyle.Flat,Font=Font(10.5f)};
-      c.DrawMode=DrawMode.OwnerDrawFixed;
-      c.DrawItem+=delegate(object sender,DrawItemEventArgs e){
-        if(e.Index<0)return;
-        using(var bg=new SolidBrush((e.State&DrawItemState.Selected)!=0?UI.Select:Panel))e.Graphics.FillRectangle(bg,e.Bounds);
-        var r=e.Bounds;r.X+=4;r.Width-=6;
-        TextRenderer.DrawText(e.Graphics,(string)c.Items[e.Index],c.Font,r,Ink,TextFormatFlags.NoPadding|TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix);
-      };
+      var c=new Picker{Location=new Point(x,y),Width=width,ItemHeight=26,BackColor=Btn,ForeColor=Ink,Font=Font(10.5f)};
       c.Items.AddRange(values);c.SelectedIndex=Math.Max(0,index);p.Controls.Add(c);return c;
     }
     public static void Error(Control p,Exception e){
@@ -217,25 +210,40 @@ public sealed class SearchBox : TextBox {
     public static DataGridView Table(Control p,int x,int y,int width,int height,string[] fields,int[] widths){
       var v=new DataGridView{Location=new Point(x,y),Size=new Size(width,height),ScrollBars=ScrollBars.Vertical,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,
         AllowUserToResizeColumns=false,BackgroundColor=Panel,BorderStyle=BorderStyle.None,GridColor=Line,RowHeadersVisible=false,MultiSelect=false,
-        CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,
+        CellBorderStyle=DataGridViewCellBorderStyle.None,ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None,
         SelectionMode=DataGridViewSelectionMode.FullRowSelect,EnableHeadersVisualStyles=false,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
         ColumnHeadersHeight=41,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,Cursor=Cursors.Hand};
       v.RowTemplate.Height=46;
       v.ColumnHeadersDefaultCellStyle=new DataGridViewCellStyle{BackColor=Head,SelectionBackColor=Head,Alignment=DataGridViewContentAlignment.MiddleLeft,
-        ForeColor=Soft,Font=Font(9.4f,true),Padding=new Padding(11,0,0,0),WrapMode=DataGridViewTriState.False};
+        ForeColor=Soft,Font=Font(9.4f,true),Padding=new Padding(9,0,0,0),WrapMode=DataGridViewTriState.False};
       v.DefaultCellStyle=new DataGridViewCellStyle{BackColor=Panel,SelectionBackColor=UI.Select,Padding=new Padding(9,0,3,0),ForeColor=Ink,SelectionForeColor=Ink,Font=Font(10)};
       for(int i=0;i<fields.Length;i++)v.Columns.Add(new DataGridViewTextBoxColumn{HeaderText=fields[i],FillWeight=widths[i],SortMode=DataGridViewColumnSortMode.NotSortable});
+      foreach(Control k in v.Controls)k.HandleCreated+=delegate{Bars(v);};
+      int hover=-1;
       v.CellPainting+=delegate(object o,DataGridViewCellPaintingEventArgs e){
-        if(e.RowIndex<0||e.ColumnIndex<0)return;
-        e.Paint(e.ClipBounds,DataGridViewPaintParts.All&~DataGridViewPaintParts.ContentForeground);
-        bool selected=(e.State&DataGridViewElementStates.Selected)!=0;
+        if(e.ColumnIndex<0)return;
+        if(e.RowIndex<0){
+          using(var b=new SolidBrush(Panel))e.Graphics.FillRectangle(b,e.CellBounds);
+          var head=e.CellBounds;int left=v.ColumnHeadersDefaultCellStyle.Padding.Left;head.X+=left;head.Width-=left+2;
+          TextRenderer.DrawText(e.Graphics,Convert.ToString(e.FormattedValue),v.ColumnHeadersDefaultCellStyle.Font,head,Soft,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+          e.Handled=true;return;
+        }
+        bool selected=(e.State&DataGridViewElementStates.Selected)!=0,over=e.RowIndex==hover;
+        using(var b=new SolidBrush(Panel))e.Graphics.FillRectangle(b,e.CellBounds);
+        if(selected||over){
+          // La ligne entière est une pastille : chaque cellule en dessine sa part.
+          var row=v.GetRowDisplayRectangle(e.RowIndex,false);var clip=e.Graphics.Clip;e.Graphics.SetClip(e.CellBounds,System.Drawing.Drawing2D.CombineMode.Intersect);
+          e.Graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+          using(var pill=Draw.Round(new RectangleF(row.X,row.Y+1,row.Width-1,row.Height-3),row.Height*.27f))using(var b=new SolidBrush(selected?Select:Hover))e.Graphics.FillPath(b,pill);
+          e.Graphics.Clip=clip;
+        }
         var rect=e.CellBounds;
         int pad=v.DefaultCellStyle.Padding.Left;rect.X+=pad;rect.Width-=pad+2;
-        TextRenderer.DrawText(e.Graphics,Convert.ToString(e.FormattedValue),v.Font,rect,selected?UI.Ink:e.CellStyle.ForeColor,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(e.Graphics,Convert.ToString(e.FormattedValue),v.Font,rect,e.CellStyle.ForeColor==Alert||e.CellStyle.ForeColor==Good||e.CellStyle.ForeColor==Soft?e.CellStyle.ForeColor:Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
         e.Handled=true;
       };
-      v.CellMouseEnter+=delegate(object o,DataGridViewCellEventArgs a){if(a.RowIndex>=0)v.Rows[a.RowIndex].DefaultCellStyle.BackColor=UI.Hover;};
-      v.CellMouseLeave+=delegate(object o,DataGridViewCellEventArgs a){if(a.RowIndex>=0&&a.RowIndex<v.RowCount)v.Rows[a.RowIndex].DefaultCellStyle.BackColor=Panel;};
+      v.CellMouseEnter+=delegate(object o,DataGridViewCellEventArgs a){if(a.RowIndex==hover)return;int old=hover;hover=a.RowIndex;if(old>=0&&old<v.RowCount)v.InvalidateRow(old);if(hover>=0)v.InvalidateRow(hover);};
+      v.MouseLeave+=delegate{int old=hover;hover=-1;if(old>=0&&old<v.RowCount)v.InvalidateRow(old);};
       p.Controls.Add(v);return v;
     }
   }

@@ -21,7 +21,30 @@ namespace SView {
     public float Factor=1;
     public int Px(float value){return (int)Math.Round(value*Factor);}
     public void Place(Control c,int x,int y,int w,int h){
-      c.SetBounds(Px(x),Px(y),Px(w),Px(h));
+      var r=new Rectangle(Px(x),Px(y),Px(w),Px(h));
+      var t=c as TextBox;
+      if(t!=null&&!t.Multiline){r.Height=Px(34);Frame(c,r);c.SetBounds(r.X+Px(11),r.Y+(r.Height-c.PreferredSize.Height)/2,r.Width-Px(22),c.PreferredSize.Height);return;}
+      if(t!=null||c is DataGridView||c.Name=="cadre"){int m=Px(t!=null||c.Name=="cadre"?10:7);Frame(c,r);r.Inflate(-m,-m);}
+      c.Bounds=r;
+    }
+    // Cadres arrondis dessinés autour des champs, des tableaux et des panneaux.
+    readonly Dictionary<Control,Rectangle> frames=new Dictionary<Control,Rectangle>();
+    readonly HashSet<Control> framed=new HashSet<Control>();
+    void Frame(Control c,Rectangle r){
+      Rectangle old;bool known=frames.TryGetValue(c,out old);
+      frames[c]=r;var p=c.Parent;
+      if(!known){
+        c.VisibleChanged+=delegate{if(c.Parent!=null)c.Parent.Invalidate(frames[c]);};
+        if(c is TextBox){c.GotFocus+=delegate{if(c.Parent!=null)c.Parent.Invalidate(frames[c]);};c.LostFocus+=delegate{if(c.Parent!=null)c.Parent.Invalidate(frames[c]);};}
+      }else if(old!=r)p.Invalidate(old);
+      if(old!=r)p.Invalidate(r);
+      if(framed.Add(p))p.Paint+=delegate(object o,PaintEventArgs e){
+        foreach(Control x in p.Controls){
+          Rectangle at;if(!x.Visible||!frames.TryGetValue(x,out at)||!e.ClipRectangle.IntersectsWith(at))continue;
+          bool field=x is TextBox;
+          Draw.Card(e.Graphics,at,field&&!((TextBox)x).Multiline?at.Height*.36f:Px(18),x.BackColor.ToArgb()==UI.Term.ToArgb()?UI.Term:field?x.BackColor:UI.Panel,field&&x.Focused?UI.Accent:UI.Line);
+        }
+      };
     }
     public void Describe(Control c,string description){
       c.AccessibleDescription=description;
@@ -79,7 +102,7 @@ namespace SView {
           if(c is ISelfScaled){((ISelfScaled)c).Rescale(Factor);Place(c,box.X,box.Y,box.Width,box.Height);continue;}
           c.Font=UI.Font(i.Points,i.Bold,Factor);
           Place(c,box.X,box.Y,box.Width,box.Height);
-          if(c is ComboBox)((ComboBox)c).ItemHeight=Px(21);
+          if(c is ComboBox)((ComboBox)c).ItemHeight=Px(26);
           var grid=c as DataGridView;
           if(grid==null)continue;
           grid.Font=UI.Font(10.2f,false,Factor);

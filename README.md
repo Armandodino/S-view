@@ -68,7 +68,7 @@ Le premier script compile, teste et crée `native\S-view-Setup-x64.exe`. Le seco
 | Fichier | Rôle |
 | --- | --- |
 | SView.cs, ScaledForm.cs | Fiches, registre, thèmes et mise à l’échelle |
-| MainWindow.cs, Pages.cs, Cloud.cs, Settings.cs, Dashboard.cs | Fenêtre, pages et courbes |
+| MainWindow.cs, Pages.cs, Controls.cs, Cloud.cs, Settings.cs, Dashboard.cs | Fenêtre, pages et courbes |
 | Terminal.cs, Vt.cs, Pty.cs | Terminal : affichage, séquences et console Windows |
 | Network.cs, Ssh.cs, Linux.txt | LWS, WebDAV, sites et relevé Linux |
 | Vault.cs, Updates.cs | Coffre de Windows et mises à jour |

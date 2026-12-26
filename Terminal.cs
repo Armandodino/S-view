@@ -14,7 +14,7 @@ namespace SView {
     public readonly Vt Screen=new Vt(100,30);
     readonly object gate=new object();
     readonly System.Windows.Forms.Timer paint=new System.Windows.Forms.Timer{Interval=30};
-    readonly VScrollBar bar=new VScrollBar{Dock=DockStyle.Right,Minimum=0};
+    readonly Slider bar=new Slider{Dock=DockStyle.Right,Width=12};
     Font normal,bold;
     Size cell=new Size(8,16);
     int first;            // première ligne affichée
@@ -34,7 +34,7 @@ namespace SView {
       family=FontFamily.Families.Any(f=>f.Name=="Cascadia Mono")?"Cascadia Mono":FontFamily.Families.Any(f=>f.Name=="Consolas")?"Consolas":"DejaVu Sans Mono";
       Screen.Reply=s=>Send(s);
       Controls.Add(bar);
-      bar.Scroll+=delegate(object o,ScrollEventArgs e){lock(gate){first=e.NewValue;stick=first>=Screen.Total-Screen.Rows;}Invalidate();};
+      bar.Moved=value=>{lock(gate){first=value;stick=first>=Screen.Total-Screen.Rows;}Invalidate();};
       paint.Tick+=delegate{if(!dirty)return;dirty=false;SyncBar();Invalidate();};
       paint.Start();Rescale(1);
     }
@@ -64,8 +64,7 @@ namespace SView {
       lock(gate){
         int max=Screen.Total-Screen.Rows;
         if(stick)first=max;else first=Math.Min(first,max);
-        bar.Enabled=max>0;bar.LargeChange=Math.Max(1,Screen.Rows);bar.Maximum=Math.Max(0,Screen.Total-1);
-        bar.Value=Math.Max(0,Math.Min(first,Math.Max(0,bar.Maximum-bar.LargeChange+1)));
+        bar.Set(Math.Max(0,Math.Min(first,max)),Screen.Rows,Screen.Total);
       }
     }
     public void Run(string exe,string arguments){

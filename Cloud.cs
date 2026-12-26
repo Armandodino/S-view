@@ -51,7 +51,7 @@ namespace SView {
       Put(pick,28,90,250,30);Put(connect,288,86,110,36);Put(refresh,w-28-104,86,104,36);Put(up,w-28-104-160,86,150,36);
       int x=28;foreach(var b in new[]{send,get,folder,rename,share,delete}){int bw=b==send?96:b==get?112:b==folder?146:b==rename?102:b==share?104:100;Put(b,x,130,bw,36);x+=bw+8;}
       Put(where,28,172,w-56-290,28);Put(space,w-28-280,172,280,28);
-      Put(list,28,204,w-56,h-204-54);Put(progress,28,h-44,w-56-330,32);Put(bar,w-28-320,h-34,220,12);Put(cancel,w-28-90,h-46,90,34);
+      Put(list,28,204,w-56,h-204-40);Put(progress,32,h-34,w-60-330,32);Put(bar,w-28-320,h-24,220,10);Put(cancel,w-28-90,h-36,90,34);
     }
     public override void Arrive(){
       filling=true;clouds=W.Records.Where(r=>r.type=="cloud").OrderBy(r=>r.name).ToList();

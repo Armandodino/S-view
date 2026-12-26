@@ -183,8 +183,8 @@ namespace SView {
         UI.Label(d,"Version installée   "+Current+"   ·   Windows x64",24,56,462,30,10.6f,true);
         UI.Label(d,"Source GitHub   "+Source,24,89,462,25,10.5f,false);
         var state=UI.Label(d,note,24,119,462,81,10.5f,false);
-        var auto=new CheckBox{Text="Rechercher et télécharger automatiquement",Bounds=new Rectangle(24,204,462,32),Checked=prefs.enabled,Font=UI.Font(10.5f)};
-        var apply=new CheckBox{Text="Installer à la fermeture de S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
+        var auto=new Toggle{Text="Rechercher et télécharger automatiquement",Bounds=new Rectangle(24,204,462,32),Checked=prefs.enabled,Font=UI.Font(10.5f)};
+        var apply=new Toggle{Text="Installer à la fermeture de S-view",Bounds=new Rectangle(24,240,462,32),Checked=prefs.trustedRepository>0,Font=UI.Font(10.5f)};
         d.Controls.Add(auto);d.Controls.Add(apply);
         d.Describe(auto,"Recherche au démarrage puis toutes les 30 minutes. Seules les versions stables plus récentes sont téléchargées.");
         d.Describe(apply,"Vérifiez d’abord que le dépôt indiqué vous appartient. Ce choix autorise ses programmes à s’installer à la fermeture.");

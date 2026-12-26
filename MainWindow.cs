@@ -25,13 +25,14 @@ namespace SView {
     Label next,info,footer;
     TextBox search;
     ComboBox filter;
-    Button export,import,alarm,updates,help;
+    Button export,import,alarm,updates;
     System.Windows.Forms.Timer clock;
     bool watching,hasLws,checking,syncing;
     DateTime lastLws;
     readonly UpdateManager manager;
-    Panel side;
-    Label brand,author;
+    Panel dock;
+    Label author;
+    Island cpu,ram,siteIsland,time;
     readonly List<Page> pages=new List<Page>();
     readonly List<NavButton> nav=new List<NavButton>();
     Page page;
@@ -44,12 +45,12 @@ namespace SView {
       Live=online;folder=path;prefs=Preferences.Load(path);UI.Apply(UI.Wanted(prefs.theme));
       UI.Window(this,"S-view",1260,780);StartPosition=FormStartPosition.CenterScreen;
       inventory=new Inventory(path);LoadHistory();
-      side=new Panel{BackColor=UI.Side};Controls.Add(side);
-      brand=UI.Label(side,"S-view",18,16,150,38,19,true);
-      author=UI.Label(side,"Version "+Current.ToString(3)+"\nArmando ANZAN",18,0,166,44,9,false);
-      help=UI.Button(side,"Aide",0,0,60,ShowHelp);
+      dock=new Panel{BackColor=UI.Panel,Name="cadre"};Controls.Add(dock);
+      cpu=new Island("CPU",()=>Go("Serveurs"));ram=new Island("RAM",()=>Go("Serveurs"));
+      siteIsland=new Island("sites",()=>Go("Sites"));time=new Island("",()=>Go("Accueil"));
+      Controls.AddRange(new Control[]{cpu,ram,siteIsland,time});
+      author=UI.Label(this,"S-view "+Current.ToString(3)+"   ·   Armando ANZAN",0,0,260,24,9.2f,false);author.TextAlign=ContentAlignment.MiddleRight;
       manager=new UpdateManager(path);
-      updates=UI.Button(side,"Mises à jour",0,0,104,()=>manager.Show(this));
       footer=UI.Label(this,"",0,0,700,26,9.5f,false);
       terminal=new TerminalPage(this);cloudPage=new CloudPage(this);
       AddPage(new HomePage(this));AddPage(new ServersPage(this));AddPage(terminal);AddPage(cloudPage);AddPage(new SitesPage(this));
@@ -62,9 +63,7 @@ namespace SView {
       manager.Changed+=delegate{
         if(IsDisposed)return;
         updates.Text=manager.Ready?"Installer "+manager.Available:"Mises à jour";
-        updates.BackColor=manager.Ready?UI.Accent:UI.Btn;
-        updates.ForeColor=manager.Ready?UI.OnAccent:UI.Ink;
-        updates.FlatAppearance.MouseOverBackColor=manager.Ready?UI.Good:UI.BtnHover;
+        ((RoundButton)updates).Active=manager.Ready;
         Text=manager.Ready?"S-view  ·  Mise à jour "+manager.Available+" disponible":"S-view";
         if(manager.Ready&&notified!=manager.Available){
           notified=manager.Available;
@@ -72,7 +71,6 @@ namespace SView {
         }
       };
       Describe(updates,"Voir la version installée et rechercher les versions publiées sur GitHub.");
-      Describe(help,"Lire le guide (F1).");
       KeyPreview=true;
       KeyDown+=delegate(object sender,KeyEventArgs e){
         if(page==terminal)return;
@@ -80,6 +78,7 @@ namespace SView {
         else if(e.Control&&!e.Alt&&e.KeyCode>=Keys.D1&&e.KeyCode<=Keys.D7){e.SuppressKeyPress=true;Go(pages[e.KeyCode-Keys.D1].Name);}
       };
       RefreshRows();Go("Accueil");
+      var second=new System.Windows.Forms.Timer{Interval=5000};second.Tick+=delegate{Islands();if(page is HomePage)((HomePage)page).Tick();};second.Start();Disposed+=delegate{second.Dispose();};
       clock=new System.Windows.Forms.Timer{Interval=60000};
       clock.Tick+=async delegate{
         try{
@@ -102,7 +101,7 @@ namespace SView {
     }
     void AddPage(Page p){
       pages.Add(p);Controls.Add(p);
-      var b=new NavButton(p.Name,pages.Count-1,()=>Go(p.Name));b.Font=UI.Font(10.5f);nav.Add(b);side.Controls.Add(b);
+      var b=new NavButton(p.Name,pages.Count-1,()=>Go(p.Name));b.Font=UI.Font(8.5f);nav.Add(b);dock.Controls.Add(b);
     }
     public void Go(string name){
       var next=pages.First(p=>p.Name==name);
@@ -111,6 +110,16 @@ namespace SView {
       foreach(var p in pages)p.Visible=p==next;
       for(int i=0;i<pages.Count;i++){nav[i].Selected=pages[i]==next;nav[i].Invalidate();}
       next.BringToFront();next.Arrive();
+    }
+    // Barre du bas : premier serveur, sites et heure.
+    void Islands(){
+      var r=inventory.Rows.Where(x=>x.type=="vps"&&x.host!="").FirstOrDefault();
+      var last=r==null?null:Series(r).LastOrDefault(p=>p.data!=null);
+      if(last==null){cpu.Set("—",0,false);ram.Set("—",0,false);}
+      else{cpu.Set(last.data.cpu+" %",last.data.cpu/100.0,last.data.cpu>=90);ram.Set(last.data.ram+" %",last.data.ram/100.0,last.data.ram>=90);}
+      var web=inventory.Rows.Where(x=>x.type!="vps"&&x.web!=""&&measures.ContainsKey(x.id)).ToList();int up=web.Count(x=>!alerts.Contains(x.id));
+      siteIsland.Set(web.Count==0?"—":up+"/"+web.Count,web.Count==0?0:(double)up/web.Count,up<web.Count);
+      time.Set(DateTime.Now.ToString("HH:mm"),-1,false);time.Text=DateTime.Now.ToString("ddd d",fr);
     }
     public string PageName{get{return page.Name;}}
     void SystemTheme(object o,Microsoft.Win32.UserPreferenceChangedEventArgs e){if(prefs.theme=="auto"&&IsHandleCreated)BeginInvoke((Action)delegate{SetTheme("auto");});}
@@ -149,8 +158,8 @@ namespace SView {
     }
     public void ArrangeSubscriptions(int w,int h){
       int right=w-28;
-      Place(filter,right-186,134,186,30);int sw=w<900?170:222;Place(search,right-186-12-sw,134,sw,30);Place(next,28,132,w-56-186-sw-30,32);
-      Place(grid,28,174,w-56,h-174-46);Place(info,28,h-40,w-56,28);
+      Place(filter,right-186,134,186,30);int sw=w<900?170:222;Place(search,right-186-12-sw,133,sw,30);Place(next,28,132,w-56-186-sw-30,32);
+      Place(grid,28,174,w-56,h-174-30);Place(info,32,h-27,w-60,26);
     }
     NotifyIcon tray;
     string notified;
@@ -158,7 +167,7 @@ namespace SView {
       if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
       Activate();
     }
-    void ShowHelp(){
+    public void ShowHelp(){
       using(var d=new ScaledForm()){
         UI.Window(d,"Aide — S-view",690,526);
         d.FormBorderStyle=FormBorderStyle.FixedDialog;d.MaximizeBox=false;d.MinimizeBox=false;
@@ -173,14 +182,16 @@ namespace SView {
     }
     public int Count {get{return grid.RowCount;}}
     protected override void Reflow(){
-      if(side==null||page==null||IsDisposed)return;
-      int w=(int)(ClientSize.Width/Factor),h=(int)(ClientSize.Height/Factor);const int s=200;
-      side.SetBounds(0,0,Px(s),ClientSize.Height);
-      Place(brand,18,14,160,40);
-      for(int i=0;i<nav.Count;i++)Place(nav[i],10,68+i*42,s-20,38);
-      Place(author,18,h-98,s-30,40);Place(help,12,h-50,58,36);Place(updates,76,h-50,s-88,36);
-      foreach(var p in pages){p.SetBounds(Px(s),0,ClientSize.Width-Px(s),ClientSize.Height-Px(32));p.Compose(w-s,h-32);}
-      Place(footer,s+28,h-30,w-s-56,26);
+      if(dock==null||page==null||IsDisposed)return;
+      int w=(int)(ClientSize.Width/Factor),h=(int)(ClientSize.Height/Factor);
+      const int item=86;int bar=item*nav.Count+20,left=(w-bar)/2,y=h-82;
+      Place(dock,left,y,bar,72);
+      for(int i=0;i<nav.Count;i++)nav[i].SetBounds(Px(i*item),0,Px(item-2),dock.ClientSize.Height);
+      bool wide=left>=28+256;
+      foreach(var x in new[]{cpu,ram,siteIsland,time})x.Visible=wide;
+      if(wide){Place(cpu,left-256,y+14,118,44);Place(ram,left-128,y+14,118,44);Place(siteIsland,left+bar+10,y+14,118,44);Place(time,left+bar+138,y+14,118,44);}
+      foreach(var p in pages){p.SetBounds(0,0,ClientSize.Width,Px(h-118)+2);p.Compose(w,h-118);}
+      Place(footer,30,h-112,w-60-270,24);Place(author,w-30-260,h-112,260,24);
     }
     void PaintEmpty(object sender,PaintEventArgs e){
       if(grid.RowCount!=0)return;
@@ -231,6 +242,7 @@ namespace SView {
       grid.ClearSelection();
       grid.Invalidate();
       if(page is HomePage)((HomePage)page).Fill();
+      Islands();
       info.Text=total==0?"Registre local":"Cliquez sur une ligne pour consulter ou modifier une fiche.";
     }
     void ResetRows(){search.Clear();filter.SelectedIndex=0;RefreshRows();}
@@ -244,8 +256,8 @@ namespace SView {
         var provider=UI.Input(d,a.provider==""&&a.source=="lws"?"LWS":a.provider,260,152,225);
         provider.MaxLength=80;d.Describe(provider,"Nom libre de l’hébergeur ou du prestataire. Vous pouvez laisser ce champ vide.");
         UI.Label(d,"Offre ou description",24,192,210,23,10,false);var plan=UI.Input(d,a.plan,24,218,217);
-        UI.Label(d,"Expiration (facultative)",260,192,222,23,10,false);
-        var date=new DateTimePicker {Font=UI.Font(11),Left=260,Top=218,Width=225,ShowCheckBox=true,Format=DateTimePickerFormat.Custom,CustomFormat="dd/MM/yyyy",Value=a.Due??DateTime.Today,Checked=a.Due.HasValue};d.Controls.Add(date);
+        UI.Label(d,"Expiration, jj/mm/aaaa (facultative)",260,192,222,23,10,false);
+        var date=UI.Input(d,a.Due.HasValue?a.Due.Value.ToString("dd/MM/yyyy",CultureInfo.InvariantCulture):"",260,218,225);
         var title=UI.Label(d,"Accès SSH facultatif",24,264,461,29,11,true);
         var caption=UI.Label(d,"Adresse du serveur",24,304,210,21,10,false);
         var host=UI.Input(d,a.host,24,329,212);
@@ -270,22 +282,27 @@ namespace SView {
         d.Describe(type,"Sélectionnez le contrat à suivre. Seuls les serveurs Linux proposent un accès SSH.");
         d.Describe(mode,"Indication de suivi. Pour changer le renouvellement effectif, ouvrez votre espace client.");
         d.Describe(plan,"Nom de l’offre ou remarque. Ne saisissez aucun mot de passe.");
-        d.Describe(date,"Cochez pour enregistrer l’expiration de l’abonnement. Une date inconnue peut rester décochée.");
+        d.Describe(date,"Par exemple 31/12/2027. Laissez vide si la date est inconnue.");
         d.Describe(host,"Nom DNS ou adresse IP du serveur Linux que vous administrez.");
         d.Describe(user,"Utilisateur Linux autorisé à lire les indicateurs de ce serveur par clé SSH.");
         d.Describe(port,"Port SSH du serveur, généralement 22.");
         Action adjust=delegate{foreach(Control c in new Control[]{title,caption,host,userCaption,user,portCaption,port,shellCaption,shell,keyCaption,keyPath,browse})c.Visible=type.SelectedIndex==0;
           title.Visible=true;title.Text=type.SelectedIndex==0?"Accès SSH facultatif":"Site web";webCaption.Visible=web.Visible=type.SelectedIndex!=0;};
         adjust();type.SelectedIndexChanged+=delegate{adjust();};
-        UI.Label(d,a.source=="lws"?"Source LWS · date de l’hébergement associé. Une date modifiée devient manuelle.":"Saisissez la date de votre contrat. Décochez la date si elle est inconnue.",24,446,460,55,9.7f,false);
+        UI.Label(d,a.source=="lws"?"Source LWS · date de l’hébergement associé. Une date modifiée devient manuelle.":"Laissez la date vide si elle est inconnue.",24,446,460,55,9.7f,false);
         if(r!=null)UI.Button(d,"Retirer",24,545,94,delegate{
           if(MessageBox.Show(d,"Retirer uniquement cette fiche du registre local ? Le contrat distant ne sera pas modifié.","S-view",MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes){
             inventory.Save(inventory.Rows.Where(x=>x!=r).ToList());measures.Remove(r.id);details.Remove(r.id);alerts.Remove(r.id);Vault.Delete(r.id);sessions.Disconnect(r.id);d.Close();RefreshRows();}
         });
         d.AcceptButton=UI.Button(d,"Enregistrer",357,545,128,delegate{
           int n;if(!Int32.TryParse(port.Text,out n))n=0;
+          string due="";DateTime day;
+          if(date.Text.Trim()!=""){
+            if(!DateTime.TryParseExact(date.Text.Trim(),new[]{"d/M/yyyy","d-M-yyyy","d.M.yyyy","yyyy-MM-dd"},CultureInfo.InvariantCulture,DateTimeStyles.None,out day))throw new Friendly("Écrivez la date sous la forme jj/mm/aaaa, par exemple 31/12/2027.");
+            due=day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+          }
           var v=new Record {type=kinds[type.SelectedIndex],name=name.Text,provider=provider.Text,files=a.files,plan=plan.Text,mode=renews[mode.SelectedIndex],
-            date=date.Checked?date.Value.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture):"",user=user.Text,host=host.Text,port=n};
+            date=due,user=user.Text,host=host.Text,port=n};
           if(v.type=="cloud")v.user=a.type=="cloud"?a.user:"";
           if(v.type=="vps"){v.shell=shell.Text;v.key=keyPath.Text;}
           v.web=v.type=="vps"?a.web:Sites.Address(web.Text);
